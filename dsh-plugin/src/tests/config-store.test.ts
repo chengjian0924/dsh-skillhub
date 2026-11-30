@@ -14,6 +14,31 @@ test('withDefaults fills required fields', () => {
   assert.equal('cosBase' in cfg, false)
 })
 
+test('sanitizePatch strips a trailing /api to avoid double /api paths', () => {
+  assert.equal(sanitizePatch({ apiBase: 'http://skillhub.internal/api' }).apiBase, 'http://skillhub.internal')
+  assert.equal(sanitizePatch({ apiBase: 'http://skillhub.internal/api/' }).apiBase, 'http://skillhub.internal')
+  assert.equal(sanitizePatch({ apiBase: 'http://skillhub.internal' }).apiBase, 'http://skillhub.internal')
+  assert.equal(sanitizePatch({ apiBase: 'http://skillhub.internal/apis' }).apiBase, 'http://skillhub.internal/apis')
+})
+
+test('apiPrefix defaults to /api and validates gateway paths', () => {
+  assert.equal(withDefaults({}).apiPrefix, '/api')
+  assert.equal(sanitizePatch({ apiPrefix: '/api/web' }).apiPrefix, '/api/web')
+  assert.equal(sanitizePatch({ apiPrefix: '' }).apiPrefix, '/api')
+  assert.equal(sanitizePatch({ apiPrefix: '/api/web/' }).apiPrefix, '/api/web')
+  assert.throws(() => sanitizePatch({ apiPrefix: 'api/web' }), /必须以 \/ 开头/)
+  assert.throws(() => sanitizePatch({ apiPrefix: '/api/../web' }), /不能包含 \.\./)
+  assert.throws(() => sanitizePatch({ apiPrefix: '/api web' }), /非法字符/)
+  assert.throws(() => sanitizePatch({ apiPrefix: `/${'a'.repeat(129)}` }), /128/)
+})
+
+test('assignConfig applies apiPrefix and publicConfig exposes it', () => {
+  const live = withDefaults({})
+  assignConfig(live, { apiPrefix: '/api/web' })
+  assert.equal(live.apiPrefix, '/api/web')
+  assert.equal(publicConfig(live).apiPrefix, '/api/web')
+})
+
 test('sanitizePatch ignores leftover cosBase and invalid urls', () => {
   const patch = sanitizePatch({
     apiBase: 'https://api.example.com/',

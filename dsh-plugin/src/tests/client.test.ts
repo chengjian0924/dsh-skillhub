@@ -99,7 +99,7 @@ test('desktop tool cards render durable DSH events and surface every state', asy
         name: string
         output: { render: (args: unknown, value: unknown) => unknown; presentationMeta: (args: unknown, value: unknown) => unknown }
       }>()
-      const cfg: PluginConfig = { apiBase: 'https://api.test', webBase: 'https://skillhub.cn', skillsDir: '/skills', timeoutMs: 5000, userAgent: 'test', maxResults: 12, sortBy: 'score', authEnabled: false, authProvider: 'none', authOptions: {} }
+      const cfg: PluginConfig = { apiBase: 'https://api.test', apiPrefix: '/api', webBase: 'https://skillhub.cn', skillsDir: '/skills', timeoutMs: 5000, userAgent: 'test', maxResults: 12, sortBy: 'score', authEnabled: false, authProvider: 'none', authOptions: {} }
       applyHost({ tools: { register: (tool: { name: string }) => tools.set(tool.name, tool as never) }, inject: () => {} } as unknown as Context, cfg)
       for (const [name, value, title] of [
         ['skillhub_search', { query: 'pdf', items: [skill], total: 1, offset: 0, hasMore: false }, 'PDF Assistant'],
@@ -215,7 +215,7 @@ test('desktop tool cards render durable DSH events and surface every state', asy
   })
 
   await t.test('settings expose automatic/current profile and preserve an explicit target', async () => {
-    const b = bench(undefined, ({ body }) => body.method === 'config' ? { apiBase: 'https://api.skillhub.cn', skillsDir: '/skills', profile: 'desktop', activeProfile: 'desktop', maxResults: 12, timeoutMs: 5000, sortBy: 'score' } : {})
+    const b = bench(undefined, ({ body }) => body.method === 'config' ? { apiBase: 'https://api.skillhub.cn', apiPrefix: '/api', skillsDir: '/skills', profile: 'desktop', activeProfile: 'desktop', maxResults: 12, timeoutMs: 5000, sortBy: 'score' } : {})
     try {
       await b.render('skillhub', {})
       await b.click('SkillHubSearch API, install directory, and result count.')

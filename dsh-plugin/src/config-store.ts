@@ -20,9 +20,26 @@ export function sanitizeSortBy(raw: unknown, fallback: SortBy = 'score'): SortBy
   return SORTS.includes(value) ? value : fallback
 }
 
+/** Normalize an API path prefix. Throws on invalid input so the UI can show the reason. */
+export function sanitizeApiPrefix(raw: unknown): string {
+  if (raw === undefined || raw === null || raw === '') return '/api'
+  const value = String(raw).trim()
+  if (!value) return '/api'
+  if (!value.startsWith('/')) throw new Error('API 路径前缀必须以 / 开头，例如 /api 或 /api/web')
+  const clean = value.replace(/\/+$/, '')
+  if (!clean || clean === '/') return '/api'
+  if (clean.length > 128) throw new Error('API 路径前缀不能超过 128 个字符')
+  if (!/^\/[A-Za-z0-9\-._~!$&'()*+,;=:@%\/]*$/.test(clean)) {
+    throw new Error('API 路径前缀含非法字符，只允许字母、数字及 -._~!$&\'()*+,;=:@%/' )
+  }
+  if (clean.includes('..')) throw new Error('API 路径前缀不能包含 ..')
+  return clean
+}
+
 export function publicConfig(cfg: PluginConfig): Omit<PluginConfig, 'userAgent' | 'authOptions'> & { activeProfile: string } {
   return {
     apiBase: cfg.apiBase,
+    apiPrefix: cfg.apiPrefix,
     webBase: cfg.webBase,
     skillsDir: cfg.skillsDir,
     timeoutMs: cfg.timeoutMs,
@@ -53,7 +70,13 @@ export function writeOverlay(cfg: PluginConfig): void {
 
 export function sanitizePatch(raw: Record<string, unknown>): Partial<PluginConfig> {
   const out: Partial<PluginConfig> = {}
-  if (typeof raw.apiBase === 'string' && /^https?:\/\//i.test(raw.apiBase.trim())) out.apiBase = raw.apiBase.trim().replace(/\/$/, '')
+  if (typeof raw.apiBase === 'string' && /^https?:\/\//i.test(raw.apiBase.trim())) {
+    const value = raw.apiBase.trim().replace(/\/+$/, '')
+    // The plugin appends apiPrefix + /... itself. A trailing /api on apiBase
+    // is a legacy misconfiguration; strip it to avoid /api/api/... (401/404).
+    out.apiBase = value.replace(/\/api$/i, '')
+  }
+  if (raw.apiPrefix !== undefined) out.apiPrefix = sanitizeApiPrefix(raw.apiPrefix)
   if (typeof raw.webBase === 'string' && /^https?:\/\//i.test(raw.webBase.trim())) out.webBase = raw.webBase.trim().replace(/\/$/, '')
   if (typeof raw.skillsDir === 'string' && raw.skillsDir.trim()) out.skillsDir = raw.skillsDir.trim()
   if (typeof raw.profile === 'string') {
@@ -76,6 +99,7 @@ export function sanitizePatch(raw: Record<string, unknown>): Partial<PluginConfi
 
 export function assignConfig(live: PluginConfig, patch: Partial<PluginConfig>): PluginConfig {
   if (patch.apiBase) live.apiBase = patch.apiBase
+  if (patch.apiPrefix !== undefined) live.apiPrefix = patch.apiPrefix
   if (patch.webBase) live.webBase = patch.webBase
   if (patch.skillsDir) live.skillsDir = patch.skillsDir
   if (patch.profile !== undefined) live.profile = patch.profile
@@ -92,6 +116,7 @@ export function assignConfig(live: PluginConfig, patch: Partial<PluginConfig>): 
 export function withDefaults(config: Partial<PluginConfig>): PluginConfig {
   return {
     apiBase: config.apiBase || 'https://api.skillhub.cn',
+    apiPrefix: sanitizeApiPrefix(config.apiPrefix),
     webBase: config.webBase || 'https://skillhub.cn',
     skillsDir: config.skillsDir || defaultSkillsDir(),
     profile: config.profile?.trim() || '',

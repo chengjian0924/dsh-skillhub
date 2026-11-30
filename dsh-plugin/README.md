@@ -84,16 +84,22 @@ dsh plugin --profile web add /绝对路径/to/skillhub/dsh-plugin
 
 | 项 | 说明 |
 | --- | --- |
-| API 地址 | 默认 `https://api.skillhub.cn`；私有源填内网地址，支持 `http://` |
+| API 根地址 | 默认 `https://api.skillhub.cn`。填协议+主机+端口，**不含路径前缀**；支持 `http://` |
+| API 路径前缀 | 默认 `/api`。网关把接口挂在 `/api/web/` 下时填 `/api/web`，保存后立即生效 |
 | 安装目录 | 默认 `$DSH_HOME/skills`（通常是 `~/.dsh/skills`） |
 | 搜索结果上限 | 每批返回的卡片数量，默认 12 |
 | 插件 profile | 留空自动跟随宿主；可指定 `web`、`desktop` 或自定义 profile |
+
+最终请求 URL = **API 根地址 + API 路径前缀 + 接口路径**。例：根地址 `http://skillhub.internal`、前缀 `/api/web` → 搜索请求 `http://skillhub.internal/api/web/skills`。默认值 `/api` 保持原有行为不变。
+
+路径前缀校验：必须以 `/` 开头、可含字母数字及 `-._~!$&'()*+,;=:@%/`，最长 128 字符，禁止 `..`。非法值前端会提示，后端拒绝保存并返回原因。
 
 设置 UI 不暴露主页地址与鉴权字段。需要改 `webBase`（详情页「打开主页」的域名，默认 `https://skillhub.cn`）或鉴权开关时，编辑 `{DSH_HOME}/skillhub.json`：
 
 ```json
 {
-  "apiBase": "http://skillhub.internal/api",
+  "apiBase": "http://skillhub.internal",
+  "apiPrefix": "/api",
   "webBase": "http://skillhub.internal",
   "skillsDir": "/data/skills",
   "profile": "desktop",
@@ -104,6 +110,8 @@ dsh plugin --profile web add /绝对路径/to/skillhub/dsh-plugin
   "sortBy": "score"
 }
 ```
+
+**`apiBase` 填根地址，路径前缀交给 `apiPrefix`。** 插件拼成 `apiBase + apiPrefix + /skills`。`apiBase` 尾部误带 `/api` 会被自动剥掉（兼容旧配置）；改路径请用 `apiPrefix`，例如网关场景填 `/api/web`。
 
 `authOptions` 不会写入该覆盖文件；它只来自宿主配置，避免密钥落到本地 UI 配置。
 
@@ -121,14 +129,16 @@ dsh plugin --profile web add /绝对路径/to/skillhub/dsh-plugin
 
 插件只请求 `apiBase` 下的 SkillHub 公开 API，并把技能包写到配置的 skills 目录。
 
+下表 `{prefix}` 默认为 `/api`，由 `apiPrefix` 配置决定。
+
 | 用途 | 请求 |
 | --- | --- |
-| 搜索 / 浏览 | `GET {apiBase}/api/skills` |
-| 技能详情 | `GET {apiBase}/api/v1/skills/{slug}` |
-| 版本历史 | `GET {apiBase}/api/v1/skills/{slug}/versions` |
-| TRACE 评测 | `GET {apiBase}/api/v1/skills/{slug}/evaluation` |
-| 内容签名 | `GET {apiBase}/api/v1/open/skills/{slug}/versions/{version}/signature` |
-| 安装包 | `GET {apiBase}/api/v1/download?slug={slug}&source=dsh` |
+| 搜索 / 浏览 | `GET {apiBase}{prefix}/skills` |
+| 技能详情 | `GET {apiBase}{prefix}/v1/skills/{slug}` |
+| 版本历史 | `GET {apiBase}{prefix}/v1/skills/{slug}/versions` |
+| TRACE 评测 | `GET {apiBase}{prefix}/v1/skills/{slug}/evaluation` |
+| 内容签名 | `GET {apiBase}{prefix}/v1/open/skills/{slug}/versions/{version}/signature` |
+| 安装包 | `GET {apiBase}{prefix}/v1/download?slug={slug}&source=dsh` |
 
 私有源必须实现搜索、详情与下载；下载需返回 zip 且解压结果含 `SKILL.md`。评测与签名失败会被忽略，版本接口失败会导致详情页版本页报错。图标地址必须是 `https://`（代理端限制）；内网纯 `http` 图标不会显示。
 

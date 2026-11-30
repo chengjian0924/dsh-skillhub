@@ -383,7 +383,9 @@ window.__ModuleLoader__.load({
       "cfg.unsaved": "未保存",
       "cfg.collapse": "收起",
       "cfg.expand": "展开",
-      "cfg.api": "API 地址",
+      "cfg.api": "API 根地址（不含路径前缀）",
+      "cfg.apiPrefix": "API 路径前缀",
+      "cfg.apiPrefixHint": "默认 /api。网关场景填 /api/web，最终请求为 根地址 + 前缀 + /skills",
       "cfg.dir": "安装目录",
       "cfg.profile": "目标 profile（留空自动识别）",
       "cfg.activeProfile": "当前目标：{name}",
@@ -507,7 +509,9 @@ window.__ModuleLoader__.load({
       "cfg.unsaved": "Unsaved",
       "cfg.collapse": "Collapse",
       "cfg.expand": "Expand",
-      "cfg.api": "API URL",
+      "cfg.api": "API root URL (without path prefix)",
+      "cfg.apiPrefix": "API path prefix",
+      "cfg.apiPrefixHint": "Defaults to /api. For gateways use /api/web; final URL = root + prefix + /skills",
       "cfg.dir": "Install directory",
       "cfg.profile": "Target profile (blank for automatic)",
       "cfg.activeProfile": "Current target: {name}",
@@ -1296,15 +1300,42 @@ window.__ModuleLoader__.load({
       }));
     }
 
+    const DEFAULT_API_PREFIX = "/api";
+
     function emptyDraft() {
       return {
         apiBase: "https://api.skillhub.cn",
+        apiPrefix: DEFAULT_API_PREFIX,
         skillsDir: "",
         profile: "",
         maxResults: 12,
         timeoutMs: 20000,
         sortBy: "score",
       };
+    }
+
+    function configDraft(d) {
+      return {
+        apiBase: d.apiBase || "https://api.skillhub.cn",
+        apiPrefix: d.apiPrefix || DEFAULT_API_PREFIX,
+        skillsDir: d.skillsDir || "",
+        profile: d.profile || "",
+        maxResults: d.maxResults || 12,
+        timeoutMs: d.timeoutMs || 20000,
+        sortBy: d.sortBy || "score",
+      };
+    }
+
+    function validateApiPrefix(value) {
+      const raw = String(value == null ? "" : value).trim();
+      if (!raw) return "";
+      if (!raw.startsWith("/")) return "API 路径前缀必须以 / 开头";
+      const clean = raw.replace(/\/+$/, "");
+      if (!clean || clean === "/") return "";
+      if (clean.length > 128) return "API 路径前缀不能超过 128 个字符";
+      if (clean.includes("..")) return "API 路径前缀不能包含 ..";
+      if (!/^\/[A-Za-z0-9\-._~!$&'()*+,;=:@%\/]*$/.test(clean)) return "API 路径前缀含非法字符";
+      return "";
     }
 
     function ConfigCard(props) {
@@ -1321,14 +1352,7 @@ window.__ModuleLoader__.load({
         api("config", {})
           .then((d) => {
             if (!live) return;
-            const next = {
-              apiBase: d.apiBase || "https://api.skillhub.cn",
-              skillsDir: d.skillsDir || "",
-              profile: d.profile || "",
-              maxResults: d.maxResults || 12,
-              timeoutMs: d.timeoutMs || 20000,
-              sortBy: d.sortBy || "score",
-            };
+            const next = configDraft(d);
             setActiveProfile(d.activeProfile || "");
             setSaved(next);
             setDraft(next);
@@ -1342,15 +1366,10 @@ window.__ModuleLoader__.load({
         setSaving(true);
         setErr("");
         try {
-          const d = await api("config", { save: true, ...draft });
-          const next = {
-            apiBase: d.apiBase,
-            skillsDir: d.skillsDir,
-            profile: d.profile || "",
-            maxResults: d.maxResults,
-            timeoutMs: d.timeoutMs,
-            sortBy: d.sortBy,
-          };
+          const prefixErr = validateApiPrefix(draft.apiPrefix);
+          if (prefixErr) { setErr(prefixErr); return; }
+          const d = await api("config", { save: true, ...draft, apiPrefix: (draft.apiPrefix || "").trim() || DEFAULT_API_PREFIX });
+          const next = configDraft(d);
           setActiveProfile(d.activeProfile || "");
           setSaved(next);
           setDraft(next);
@@ -1392,6 +1411,18 @@ window.__ModuleLoader__.load({
                 value: draft.apiBase,
                 onChange: (e) => setDraft({ ...draft, apiBase: e.target.value }),
               }),
+            ),
+            h("div", { className: "sh-cfg-f" },
+              h("label", { htmlFor: "sh-prefix" }, tr("cfg.apiPrefix")),
+              h("input", {
+                id: "sh-prefix",
+                type: "text",
+                value: draft.apiPrefix,
+                placeholder: DEFAULT_API_PREFIX,
+                onChange: (e) => setDraft({ ...draft, apiPrefix: e.target.value }),
+              }),
+              h("p", { className: "sh-hint" }, tr("cfg.apiPrefixHint")),
+              validateApiPrefix(draft.apiPrefix) ? h("p", { className: "sh-cfg-err" }, validateApiPrefix(draft.apiPrefix)) : null,
             ),
             h("div", { className: "sh-cfg-f" },
               h("label", { htmlFor: "sh-dir" }, tr("cfg.dir")),

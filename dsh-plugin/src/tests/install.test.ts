@@ -248,6 +248,27 @@ test('unzipToFiles reads data-descriptor zip from central directory', () => {
   assert.equal(files['references/t.md'].toString(), 'tpl')
 })
 
+test('install uses apiPrefix for gateway download URLs', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'skillhub-prefix-'))
+  const urls: string[] = []
+  const zip = makeZip({ 'SKILL.md': '---\nname: pdf-ocr\n---\n' })
+  const cfg = withDefaults({
+    skillsDir: dir,
+    apiBase: 'http://skillhub.internal',
+    apiPrefix: '/api/web',
+    timeoutMs: 5000,
+    userAgent: 'test',
+  })
+  await installSkill('pdf-ocr', cfg, {
+    fetchBytes: async (url: string) => {
+      urls.push(String(url))
+      return { body: zip, contentType: 'application/zip' }
+    },
+  })
+  assert.equal(urls[0], 'http://skillhub.internal/api/web/v1/download?slug=pdf-ocr&source=dsh')
+  await rm(dir, { recursive: true, force: true })
+})
+
 function testCfg(skillsDir: string): PluginConfig {
   return withDefaults({ skillsDir, timeoutMs: 5000, userAgent: 'test' })
 }

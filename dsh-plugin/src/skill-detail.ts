@@ -100,7 +100,7 @@ function sanitizeEval(raw: EvalRaw): Record<string, unknown> {
 }
 
 function url(cfg: PluginConfig, slug: string, suffix: string): string {
-  return `${cfg.apiBase.replace(/\/$/, '')}/api/v1/skills/${encodeURIComponent(slug)}/${suffix}`
+  return `${cfg.apiBase.replace(/\/$/, '')}${cfg.apiPrefix}/v1/skills/${encodeURIComponent(slug)}/${suffix}`
 }
 
 interface VersionList {

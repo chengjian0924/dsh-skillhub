@@ -80,6 +80,37 @@ test('searchSkills paginates and reports hasMore', async () => {
   assert.deepEqual(result.queries, ['pdf'])
 })
 
+test('apiPrefix defaults to /api and is applied to search URLs', async () => {
+  const cfg = testCfg({ apiBase: 'http://skillhub.internal' })
+  assert.equal(cfg.apiPrefix, '/api')
+  let seen = ''
+  await searchSkills('pdf', {
+    cfg,
+    limit: 2,
+    offset: 0,
+    fetchJsonImpl: async <T>(url: string) => {
+      seen = String(url)
+      return fixture as T
+    },
+  })
+  assert.match(seen, /^http:\/\/skillhub\.internal\/api\/skills\?/)
+})
+
+test('apiPrefix /api/web routes search to gateway paths', async () => {
+  const cfg = testCfg({ apiBase: 'http://skillhub.internal', apiPrefix: '/api/web' })
+  let seen = ''
+  await searchSkills('pdf', {
+    cfg,
+    limit: 2,
+    offset: 0,
+    fetchJsonImpl: async <T>(url: string) => {
+      seen = String(url)
+      return fixture as T
+    },
+  })
+  assert.match(seen, /^http:\/\/skillhub\.internal\/api\/web\/skills\?/)
+})
+
 test('collectQueries keeps the main keyword and unique synonyms', () => {
   assert.deepEqual(collectQueries('PDF', ['pdf', '文档', 'x']), ['PDF', '文档'])
   assert.deepEqual(collectQueries('周报', '周报, weekly | 日报'), ['周报', 'weekly', '日报'])
@@ -177,6 +208,16 @@ test('fetchSkillCard maps /api/v1/skills/:slug', async () => {
   assert.equal(card?.installed, true)
   assert.equal(card?.integrity?.signed, true)
   assert.equal(card?.integrity?.contentHash, 'ab'.repeat(32))
+})
+
+test('fetchSkillCard applies apiPrefix to detail URLs', async () => {
+  const cfg = testCfg({ apiBase: 'http://skillhub.internal', apiPrefix: '/api/web' })
+  let seen = ''
+  await fetchSkillCard('tianji', cfg, undefined, undefined, async <T>(url: string) => {
+    seen = String(url)
+    return { slug: 'tianji' } as T
+  })
+  assert.equal(seen, 'http://skillhub.internal/api/web/v1/skills/tianji')
 })
 
 test('fetchSkillCard returns null when remote fails', async () => {

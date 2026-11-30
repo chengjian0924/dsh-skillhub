@@ -24,6 +24,7 @@ async function fixture(t: TestContext) {
     rmSync(home, { recursive: true, force: true })
   })
   return {
+    cfg,
     async post(body: Record<string, unknown>) {
       const response = await fetch(`${cfg.apiBase}/skillhub`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
       return { response, data: await response.json() as Record<string, unknown> }
@@ -40,4 +41,17 @@ test('local API exposes config without authOptions and rejects unknown methods',
   const unknown = await b.post({ method: 'pluginInstall' })
   assert.equal(unknown.response.status, 400)
   assert.equal(unknown.data.ok, false)
+})
+
+test('local API config save applies apiPrefix and rejects invalid prefixes', async (t) => {
+  const b = await fixture(t)
+  const saved = await b.post({ method: 'config', save: true, apiPrefix: '/api/web' })
+  assert.equal(saved.response.status, 200)
+  assert.equal(saved.data.apiPrefix, '/api/web')
+
+  const bad = await b.post({ method: 'config', save: true, apiPrefix: 'api/web' })
+  assert.equal(bad.response.status, 400)
+  assert.equal(bad.data.ok, false)
+  assert.match(String(bad.data.error), /必须以 \/ 开头/)
+  assert.equal(b.cfg.apiPrefix, '/api/web')
 })

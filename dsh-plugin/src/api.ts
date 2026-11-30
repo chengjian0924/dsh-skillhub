@@ -56,13 +56,13 @@ export async function fetchSkillCard(
 ): Promise<SkillCard | null> {
   const id = parseSlug(slug)
   const fetchImpl = fetchJsonImpl || fetchJson
-  const url = `${cfg.apiBase.replace(/\/$/, '')}/api/v1/skills/${encodeURIComponent(id)}`
+  const url = `${cfg.apiBase.replace(/\/$/, '')}${cfg.apiPrefix}/v1/skills/${encodeURIComponent(id)}`
   try {
     const raw = await fetchImpl<SkillHubDetailRaw>(url, await fetchOpts(cfg), signal)
     const card = mapSkill(flattenDetail(raw), cfg.webBase, installed)
     if (!card?.version) return card
     try {
-      const sigUrl = `${cfg.apiBase.replace(/\/$/, '')}/api/v1/open/skills/${encodeURIComponent(id)}/versions/${encodeURIComponent(card.version)}/signature`
+      const sigUrl = `${cfg.apiBase.replace(/\/$/, '')}${cfg.apiPrefix}/v1/open/skills/${encodeURIComponent(id)}/versions/${encodeURIComponent(card.version)}/signature`
       const integrity = mapIntegrity(await fetchImpl<unknown>(sigUrl, await fetchOpts(cfg), signal))
       if (integrity) card.integrity = integrity
     } catch { /* signature is optional */ }
@@ -285,7 +285,7 @@ async function fetchPage(
   params.set('order', 'desc')
   params.set('page', String(options.page))
   params.set('pageSize', String(options.pageSize))
-  const url = `${options.cfg.apiBase.replace(/\/$/, '')}/api/skills?${params.toString()}`
+  const url = `${options.cfg.apiBase.replace(/\/$/, '')}${options.cfg.apiPrefix}/skills?${params.toString()}`
   const body = await options.fetchImpl<SkillHubListResponse>(url, await fetchOpts(options.cfg), options.signal)
   return parseSearchResponse(body, options.cfg.webBase, options.installed)
 }

@@ -9,6 +9,8 @@ export interface FetchOptions {
 
 export interface PluginConfig {
   apiBase: string
+  /** Path prefix before /skills and /v1. Default '/api'; set '/api/web' for gateways. */
+  apiPrefix: string
   webBase: string
   skillsDir: string
   /** Empty or omitted selects the running DSH profile. */

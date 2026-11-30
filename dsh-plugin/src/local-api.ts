@@ -50,7 +50,13 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, cfg: 
     }
     if (method === 'config') {
       if (body.save) {
-        assignConfig(cfg, sanitizePatch(body))
+        let patch: Partial<PluginConfig>
+        try {
+          patch = sanitizePatch(body)
+        } catch (err) {
+          return sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) })
+        }
+        assignConfig(cfg, patch)
         writeOverlay(cfg)
       }
       return sendJson(res, 200, { ok: true, ...publicConfig(cfg) })
