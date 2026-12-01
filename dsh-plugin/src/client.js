@@ -385,13 +385,8 @@ window.__ModuleLoader__.load({
       "cfg.collapse": "收起",
       "cfg.expand": "展开",
       "cfg.api": "API 根地址（不含路径前缀）",
-      "cfg.mode": "API 契约",
-      "cfg.modePublic": "公网 SkillHub（默认）",
-      "cfg.modeInternal": "内网 SkillHub（njcb-agency）",
-      "cfg.modeInvalid": "API 契约只能是公网或内网",
-      "cfg.modeHint": "内网模式：搜索走 /api/web/skills?q&page&size&sort，详情与下载走 /api/v1 兼容接口。",
       "cfg.apiPrefix": "API 路径前缀",
-      "cfg.apiPrefixHint": "默认 /api。内网模式填 /api/web，最终请求为 根地址 + 前缀 + /skills",
+      "cfg.apiPrefixHint": "默认 /api/web。搜索请求为 根地址 + 前缀 + /skills，详情与下载走 /api/v1。",
       "cfg.dir": "安装目录",
       "cfg.profile": "目标 profile（留空自动识别）",
       "cfg.activeProfile": "当前目标：{name}",
@@ -516,13 +511,8 @@ window.__ModuleLoader__.load({
       "cfg.collapse": "Collapse",
       "cfg.expand": "Expand",
       "cfg.api": "API root URL (without path prefix)",
-      "cfg.mode": "API contract",
-      "cfg.modePublic": "Public SkillHub (default)",
-      "cfg.modeInternal": "Internal SkillHub (njcb-agency)",
-      "cfg.modeInvalid": "API contract must be public or internal",
-      "cfg.modeHint": "Internal mode: search uses /api/web/skills?q&page&size&sort; details and downloads use the /api/v1 compatibility API.",
       "cfg.apiPrefix": "API path prefix",
-      "cfg.apiPrefixHint": "Defaults to /api. For the internal source use /api/web; final URL = root + prefix + /skills",
+      "cfg.apiPrefixHint": "Defaults to /api/web. Search = root + prefix + /skills; details and downloads use /api/v1.",
       "cfg.dir": "Install directory",
       "cfg.profile": "Target profile (blank for automatic)",
       "cfg.activeProfile": "Current target: {name}",
@@ -1311,12 +1301,11 @@ window.__ModuleLoader__.load({
       }));
     }
 
-    const DEFAULT_API_PREFIX = "/api";
+    const DEFAULT_API_PREFIX = "/api/web";
 
     function emptyDraft() {
       return {
-        apiBase: "https://api.skillhub.cn",
-        apiMode: "public",
+        apiBase: "http://skillhub.internal",
         apiPrefix: DEFAULT_API_PREFIX,
         skillsDir: "",
         profile: "",
@@ -1328,8 +1317,7 @@ window.__ModuleLoader__.load({
 
     function configDraft(d) {
       return {
-        apiBase: d.apiBase || "https://api.skillhub.cn",
-        apiMode: d.apiMode === "internal" ? "internal" : "public",
+        apiBase: d.apiBase || "http://skillhub.internal",
         apiPrefix: d.apiPrefix || DEFAULT_API_PREFIX,
         skillsDir: d.skillsDir || "",
         profile: d.profile || "",
@@ -1385,7 +1373,6 @@ window.__ModuleLoader__.load({
         try {
           const prefixErr = validateApiPrefix(draft.apiPrefix);
           if (prefixErr) { setErr(prefixErr); return; }
-          if (draft.apiMode !== "public" && draft.apiMode !== "internal") { setErr(tr("cfg.modeInvalid")); return; }
           const d = await api("config", { save: true, ...draft, apiPrefix: (draft.apiPrefix || "").trim() || DEFAULT_API_PREFIX });
           const next = configDraft(d);
           setActiveProfile(d.activeProfile || "");
@@ -1406,18 +1393,6 @@ window.__ModuleLoader__.load({
             value: draft.apiBase,
             onChange: (e) => setDraft({ ...draft, apiBase: e.target.value }),
           }),
-        ),
-        h("div", { className: "sh-cfg-f" },
-          h("label", { htmlFor: "sh-mode" }, tr("cfg.mode")),
-          h("select", {
-            id: "sh-mode",
-            value: draft.apiMode,
-            onChange: (e) => setDraft({ ...draft, apiMode: e.target.value }),
-          },
-            h("option", { value: "public" }, tr("cfg.modePublic")),
-            h("option", { value: "internal" }, tr("cfg.modeInternal")),
-          ),
-          draft.apiMode === "internal" ? h("p", { className: "sh-cfg-hint" }, tr("cfg.modeHint")) : null,
         ),
         h("div", { className: "sh-cfg-f" },
           h("label", { htmlFor: "sh-prefix" }, tr("cfg.apiPrefix")),

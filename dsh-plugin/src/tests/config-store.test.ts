@@ -7,7 +7,8 @@ import { assignConfig, dshHome, overlayPath, publicConfig, readOverlay, sanitize
 
 test('withDefaults fills required fields', () => {
   const cfg = withDefaults({ skillsDir: '/tmp/skills', timeoutMs: 5000, userAgent: 'test' })
-  assert.equal(cfg.apiBase, 'https://api.skillhub.cn')
+  assert.equal(cfg.apiBase, 'http://skillhub.internal')
+  assert.equal(cfg.apiPrefix, '/api/web')
   assert.equal(cfg.webBase, 'https://skillhub.cn')
   assert.equal(cfg.skillsDir, '/tmp/skills')
   assert.equal(cfg.sortBy, 'score')
@@ -21,10 +22,10 @@ test('sanitizePatch strips a trailing /api to avoid double /api paths', () => {
   assert.equal(sanitizePatch({ apiBase: 'http://skillhub.internal/apis' }).apiBase, 'http://skillhub.internal/apis')
 })
 
-test('apiPrefix defaults to /api and validates gateway paths', () => {
-  assert.equal(withDefaults({}).apiPrefix, '/api')
-  assert.equal(sanitizePatch({ apiPrefix: '/api/web' }).apiPrefix, '/api/web')
-  assert.equal(sanitizePatch({ apiPrefix: '' }).apiPrefix, '/api')
+test('apiPrefix defaults to /api/web and validates paths', () => {
+  assert.equal(withDefaults({}).apiPrefix, '/api/web')
+  assert.equal(sanitizePatch({ apiPrefix: '/custom/api' }).apiPrefix, '/custom/api')
+  assert.equal(sanitizePatch({ apiPrefix: '' }).apiPrefix, '/api/web')
   assert.equal(sanitizePatch({ apiPrefix: '/api/web/' }).apiPrefix, '/api/web')
   assert.throws(() => sanitizePatch({ apiPrefix: 'api/web' }), /必须以 \/ 开头/)
   assert.throws(() => sanitizePatch({ apiPrefix: '/api/../web' }), /不能包含 \.\./)
@@ -32,25 +33,11 @@ test('apiPrefix defaults to /api and validates gateway paths', () => {
   assert.throws(() => sanitizePatch({ apiPrefix: `/${'a'.repeat(129)}` }), /128/)
 })
 
-test('apiMode defaults to public and rejects unknown contracts', () => {
-  assert.equal(withDefaults({}).apiMode, 'public')
-  assert.equal(sanitizePatch({ apiMode: 'internal' }).apiMode, 'internal')
-  assert.equal(sanitizePatch({ apiMode: '' }).apiMode, 'public')
-  assert.throws(() => sanitizePatch({ apiMode: 'clawhub' }), /public.*internal/)
-})
-
-test('assignConfig applies apiMode and publicConfig exposes it', () => {
-  const live = withDefaults({})
-  assignConfig(live, { apiMode: 'internal' })
-  assert.equal(live.apiMode, 'internal')
-  assert.equal(publicConfig(live).apiMode, 'internal')
-})
-
 test('assignConfig applies apiPrefix and publicConfig exposes it', () => {
   const live = withDefaults({})
-  assignConfig(live, { apiPrefix: '/api/web' })
-  assert.equal(live.apiPrefix, '/api/web')
-  assert.equal(publicConfig(live).apiPrefix, '/api/web')
+  assignConfig(live, { apiPrefix: '/custom/api' })
+  assert.equal(live.apiPrefix, '/custom/api')
+  assert.equal(publicConfig(live).apiPrefix, '/custom/api')
 })
 
 test('sanitizePatch ignores leftover cosBase and invalid urls', () => {
@@ -75,7 +62,7 @@ test('sanitizePatch ignores leftover cosBase and invalid urls', () => {
 test('publicConfig omits userAgent', () => {
   const pub = publicConfig(withDefaults({ skillsDir: '/tmp/skills', userAgent: 'secret-ua' }))
   assert.equal('userAgent' in pub, false)
-  assert.equal(pub.apiBase, 'https://api.skillhub.cn')
+  assert.equal(pub.apiBase, 'http://skillhub.internal')
 })
 
 test('auth switch is configurable but provider secrets never enter the overlay', () => {

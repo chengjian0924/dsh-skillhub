@@ -72,11 +72,9 @@ export async function installSkill(slug: string, cfg: PluginConfig, deps: Instal
 async function downloadSkillFiles(slug: string, cfg: PluginConfig, deps: InstallDeps = defaultDeps, signal?: AbortSignal, version?: string): Promise<Record<string, Buffer>> {
   const id = parseSlug(slug)
   const ver = parseVersion(version)
-  // Internal source serves the ClawHub-compatible download route at /api/v1;
-  // it returns a 302 to the signed bundle, which fetchBytes follows.
-  const zipUrl = cfg.apiMode === 'internal'
-    ? `${cfg.apiBase.replace(/\/$/, '')}/api/v1/download?slug=${encodeURIComponent(id)}${ver ? `&version=${encodeURIComponent(ver)}` : ''}&source=dsh`
-    : `${cfg.apiBase.replace(/\/$/, '')}${cfg.apiPrefix}/v1/download?slug=${encodeURIComponent(id)}${ver ? `&version=${encodeURIComponent(ver)}` : ''}&source=dsh`
+  // ClawHub-compatible download route; returns a 302 to the signed bundle,
+  // which fetchBytes follows.
+  const zipUrl = `${cfg.apiBase.replace(/\/$/, '')}/api/v1/download?slug=${encodeURIComponent(id)}${ver ? `&version=${encodeURIComponent(ver)}` : ''}&source=dsh`
   const { body, contentType } = await deps.fetchBytes(zipUrl, await fetchOpts(cfg), signal)
   if (!/zip|octet-stream/i.test(contentType) && body.subarray(0, 2).toString() !== 'PK') {
     throw new Error(`SkillHub download 不是 zip: ${id}`)

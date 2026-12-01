@@ -7,13 +7,9 @@ export interface FetchOptions {
   headers?: Record<string, string>
 }
 
-export type ApiMode = 'public' | 'internal'
-
 export interface PluginConfig {
   apiBase: string
-  /** 'public' = public SkillHub contract; 'internal' = njcb-agency SkillHub contract. */
-  apiMode: ApiMode
-  /** Path prefix before /skills and /v1. Default '/api'; set '/api/web' for gateways. */
+  /** Path prefix before /skills. Default '/api/web' for the SkillHub portal API. */
   apiPrefix: string
   webBase: string
   skillsDir: string
@@ -112,10 +108,10 @@ export interface InstallResult {
 
 export interface SkillHubSkillRaw {
   slug?: string
-  /** 内网源常见 slug 别名。 */
-  id?: string
-  skillId?: string
-  key?: string
+  /** SkillSummaryResponse.id (Long). */
+  id?: string | number
+  /** SkillSummaryResponse.namespace; kept as a string from the API. */
+  namespaceName?: string
   name?: string
   displayName?: string
   description?: string
@@ -126,6 +122,10 @@ export interface SkillHubSkillRaw {
   downloads?: number
   stars?: number
   installs?: number
+  downloadCount?: number
+  starCount?: number
+  publishedVersion?: { version?: string }
+  headlineVersion?: { version?: string }
   stats?: {
     downloads?: number
     stars?: number
@@ -159,18 +159,14 @@ export interface SkillHubDetailRaw {
   securityReports?: SkillHubSkillRaw['securityReports']
 }
 
+/** Java ApiResponse<SearchResponse> from GET /api/web/skills. */
 export interface SkillHubListResponse {
   code: number
-  message?: string
-  /** Java ApiResponse uses `msg` instead of `message`. */
   msg?: string
   data?: {
-    skills?: SkillHubSkillRaw[]
-    /** 内网源常见别名：列表字段名不统一。 */
     items?: SkillHubSkillRaw[]
-    list?: SkillHubSkillRaw[]
-    records?: SkillHubSkillRaw[]
     total?: number
-    count?: number
+    page?: number
+    size?: number
   }
 }

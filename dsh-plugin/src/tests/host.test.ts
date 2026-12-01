@@ -72,7 +72,7 @@ test('renderList handles empty and versioned skills', () => {
 })
 
 const config: PluginConfig = {
-  apiBase: 'https://api.test', apiMode: 'public', apiPrefix: '/api', webBase: 'https://skillhub.cn', skillsDir: '/skills',
+  apiBase: 'http://skillhub.internal', apiPrefix: '/api/web', webBase: 'https://skillhub.cn', skillsDir: '/skills',
   timeoutMs: 5000, userAgent: 'test', maxResults: 12, sortBy: 'score',
   authEnabled: false, authProvider: 'none', authOptions: {},
 }

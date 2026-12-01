@@ -66,7 +66,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, cfg: 
       const installed = await installedSlugs(cfg.skillsDir)
       const [card, rating] = await Promise.all([
         fetchSkillCard(slug, cfg, installed),
-        fetchEvalScore(slug, cfg),
+        fetchEvalScore(),
       ])
       if (card && rating != null) card.rating = rating
       return sendJson(res, 200, {
@@ -116,7 +116,7 @@ export async function handleIcon(req: IncomingMessage, res: ServerResponse, cfg:
 
 async function attachRatings(items: SkillCard[], cfg: PluginConfig): Promise<void> {
   await Promise.all(items.slice(0, 24).map(async (it) => {
-    const rating = await fetchEvalScore(it.slug, cfg)
+    const rating = await fetchEvalScore()
     if (rating != null) it.rating = rating
   }))
 }

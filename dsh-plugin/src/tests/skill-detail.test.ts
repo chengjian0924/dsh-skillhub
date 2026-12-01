@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { HttpError } from '../http.js'
 import { dimScore, fetchEvalScore, fetchSkillTab, overallScore } from '../skill-detail.js'
 import { withDefaults } from '../config-store.js'
 import type { PluginConfig } from '../types.js'
@@ -16,94 +15,57 @@ test('TRACE scores average item scores', () => {
   assert.equal(overallScore(undefined), null)
 })
 
-test('fetchSkillTab versions sanitize payload', async () => {
-  const versions = await fetchSkillTab('demo', 'versions', testCfg(), {
-    fetchJson: async <T>() => ({
-      versions: [
-        { version: '1.0.2', changelog: 'Initial release', createdAt: 1782461490627 },
-        { version: '1.0.1', changelog: 'fix', createdAt: 1 },
-      ],
-    }) as T,
-  })
-  assert.equal((versions.versions as Array<{ version: string }>).length, 2)
-})
-
-test('fetchEvalScore returns overall TRACE score', async () => {
-  const score = await fetchEvalScore('ima-skills', testCfg(), {
-    fetchJson: async <T>() => ({
-      dimensions: {
-        trust: { items: { a: { score: 5 }, b: { score: 4 } } },
-        reliability: { items: { a: { score: 4.6 } } },
-        adaptability: { items: { a: { score: 4.4 } } },
-        convention: { items: { a: { score: 4.5 } } },
-        effectiveness: { items: { a: { score: 4.9 } } },
-      },
-    }) as T,
-  })
-  assert.equal(score, 4.6)
-})
-
-test('fetchEvalScore returns null when missing', async () => {
-  const score = await fetchEvalScore('demo', testCfg(), {
-    fetchJson: async <T>(): Promise<T> => {
-      throw new HttpError('HTTP 404', 404)
-    },
-  })
-  assert.equal(score, null)
-})
-
-test('fetchSkillTab evaluation missing becomes null', async () => {
-  const result = await fetchSkillTab('demo', 'evaluation', testCfg(), {
-    fetchJson: async <T>(): Promise<T> => {
-      throw new HttpError('HTTP 404', 404)
-    },
-  })
-  assert.equal(result.evaluation, null)
-})
-
-test('fetchSkillTab evaluation sanitizes and truncates text', async () => {
-  const result = await fetchSkillTab('demo', 'evaluation', testCfg(), {
-    fetchJson: async <T>() => ({
-      userSummary: 's'.repeat(2000),
-      dimensions: {
-        trust: {
-          userReason: 'r'.repeat(2000),
-          items: { a: { score: 4, userReason: 'i'.repeat(800) } },
+test('fetchSkillTab reads paged versions from the compatibility route', async () => {
+  let seen = ''
+  const versions = await fetchSkillTab('team-a--demo', 'versions', testCfg(), {
+    fetchJson: async <T>(url: string) => {
+      seen = String(url)
+      return {
+        code: 0,
+        msg: 'success',
+        data: {
+          items: [
+            { version: '1.2.0', changelog: 'fix', publishedAt: '2026-11-30T10:00:00Z' },
+            { version: '1.1.0', changelog: 'c'.repeat(800), publishedAt: 'bad-date' },
+          ],
+          total: 2,
+          page: 0,
+          size: 40,
         },
-      },
-    }) as T,
+      } as T
+    },
   })
-  const ev = result.evaluation as {
-    userSummary: string
-    score: number
-    dimensions: { trust: { userReason: string; items: { a: { userReason: string } } } }
-  }
-  assert.equal(ev.userSummary.length, 1200)
-  assert.equal(ev.dimensions.trust.userReason.length, 1200)
-  assert.equal(ev.dimensions.trust.items.a.userReason.length, 400)
-  assert.equal(ev.score, 4)
+  assert.equal(seen, 'http://skillhub.internal/api/v1/skills/team-a/demo/versions?page=0&size=40')
+  const rows = versions.versions as Array<{ version: string; changelog: string; createdAt: number }>
+  assert.equal(rows.length, 2)
+  assert.equal(rows[0].version, '1.2.0')
+  assert.equal(rows[0].createdAt, Date.parse('2026-11-30T10:00:00Z'))
+  assert.equal(rows[1].changelog.length, 500)
+  assert.equal(rows[1].createdAt, 0)
 })
 
-test('fetchSkillTab evaluation rethrows non-404 errors', async () => {
-  await assert.rejects(
-    () => fetchSkillTab('demo', 'evaluation', testCfg(), {
-      fetchJson: async <T>(): Promise<T> => {
-        throw new HttpError('HTTP 500', 500)
-      },
-    }),
-    /HTTP 500/,
-  )
+test('a global-skill canonical slug resolves to the global namespace', async () => {
+  let seen = ''
+  await fetchSkillTab('demo', 'versions', testCfg(), {
+    fetchJson: async <T>(url: string) => {
+      seen = String(url)
+      return { code: 0, data: { items: [] } } as T
+    },
+  })
+  assert.equal(seen, 'http://skillhub.internal/api/v1/skills/global/demo/versions?page=0&size=40')
 })
 
-test('fetchSkillTab versions cap changelog length', async () => {
-  const versions = await fetchSkillTab('demo', 'versions', testCfg(), {
-    fetchJson: async <T>() => ({
-      versions: [{ version: '2.0.0', changelog: 'c'.repeat(800), createdAt: 'bad' }],
-    }) as T,
-  })
-  const first = (versions.versions as Array<{ changelog: string; createdAt: number }>)[0]
-  assert.equal(first.changelog.length, 500)
-  assert.equal(first.createdAt, 0)
+test('TRACE evaluation is unavailable and returns null without a request', async () => {
+  let called = false
+  const cfg = testCfg()
+  assert.equal(await fetchEvalScore(), null)
+  assert.deepEqual(await fetchSkillTab('team-a--demo', 'evaluation', cfg, {
+    fetchJson: async <T>(): Promise<T> => {
+      called = true
+      throw new Error('unexpected request')
+    },
+  }), { tab: 'evaluation', evaluation: null })
+  assert.equal(called, false)
 })
 
 test('fetchSkillTab rejects unknown tab', async () => {
@@ -115,37 +77,6 @@ test('fetchSkillTab rejects unknown tab', async () => {
   )
 })
 
-test('internal contract reads paged versions and skips TRACE evaluation', async () => {
-  const cfg = withDefaults({
-    apiBase: 'http://skillhub.internal',
-    apiMode: 'internal',
-    apiPrefix: '/api/web',
-    timeoutMs: 5000,
-  })
-  let seen = ''
-  const versions = await fetchSkillTab('team-a--demo', 'versions', cfg, {
-    fetchJson: async <T>(url: string) => {
-      seen = String(url)
-      return {
-        code: 0,
-        msg: 'success',
-        data: {
-          items: [{ version: '1.2.0', changelog: 'fix', publishedAt: '2026-11-30T10:00:00Z' }],
-          total: 1,
-          page: 0,
-          size: 40,
-        },
-      } as T
-    },
-  })
-  assert.equal(seen, 'http://skillhub.internal/api/v1/skills/team-a/demo/versions?page=0&size=40')
-  const rows = versions.versions as Array<{ version: string; createdAt: number }>
-  assert.equal(rows[0].version, '1.2.0')
-  assert.equal(rows[0].createdAt, Date.parse('2026-11-30T10:00:00Z'))
-  assert.equal(await fetchEvalScore('team-a--demo', cfg), null)
-  assert.deepEqual(await fetchSkillTab('team-a--demo', 'evaluation', cfg), { tab: 'evaluation', evaluation: null })
-})
-
 function testCfg(): PluginConfig {
-  return withDefaults({ timeoutMs: 5000, userAgent: 'test' })
+  return withDefaults({ apiBase: 'http://skillhub.internal', timeoutMs: 5000, userAgent: 'test' })
 }

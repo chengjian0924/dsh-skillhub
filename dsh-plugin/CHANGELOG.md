@@ -6,11 +6,10 @@
 
 ### Added
 
-- 新增 `apiMode` 配置（`public` / `internal`，UI 可切换）：完整适配 njcb-agency/skillhub 内网源。搜索改用 `GET {apiPrefix}/skills?q=&page=&size=&sort=`（page 从 0 起），解析 `data.items` / `displayName` / `summary` / `downloadCount`；详情走 `/api/v1/skills/{canonicalSlug}`，下载走 `/api/v1/download`，版本走 `/api/v1/skills/{namespace}/{slug}/versions`；canonical slug 规则为 `namespace--slug`（global 省略）。评测与签名接口在内网模式下自动跳过。
-- 内网源响应兼容：列表字段除 `data.skills` 外还支持 `items` / `list` / `records`，总数支持 `total` / `count`；slug 支持 `id` / `skillId` / `key` 别名。公网模式下 page 从 0 起算且返回 total>0 空列表时自动降级重试。
+- 完整适配 njcb-agency/skillhub：搜索走 `GET {apiPrefix}/skills?q=&page=&size=&sort=`（page 从 0 起），解析 `data.items` / `displayName` / `summary` / `downloadCount`；详情走 `/api/v1/skills/{canonicalSlug}`，下载走 `/api/v1/download`，版本走 `/api/v1/skills/{namespace}/{slug}/versions`；canonical slug 规则为 `namespace--slug`（global 省略）。
 - 适配 DSH 0.1.7+ 配置入口：新增 `plugins.bundle.config`（插件页）与 `settings.plugins.tab`（设置→插件）两个 slot，保留旧版 `settings.plugin.item`；配置表单在页面视图下去掉可折叠卡片外壳。
 - 可插拔鉴权扩展点：`auth.ts` 提供 `AuthProvider` 接口、提供者注册表与统一 `authHeaders()` 入口；配置新增 `authEnabled` / `authProvider` / `authOptions` 开关，默认关闭且不发起任何在线鉴权。
-- 新增 `apiPrefix` 配置（默认 `/api`）：网关场景可在设置 UI 填 `/api/web`，所有 SkillHub 接口路径随之变为 `{apiBase}/api/web/...`，保存后立即生效；含格式校验与错误提示。`apiBase` 尾部误带的 `/api` 会被自动剥除。
+- 新增 `apiPrefix` 配置（默认 `/api/web`）：设置 UI 可直接修改搜索接口路径前缀，保存后立即生效；含格式校验与错误提示。`apiBase` 尾部误带的 `/api` 会被自动剥除。
 - 离线私有源说明：插件只需 `apiBase` 指向内网 SkillHub API；鉴权参数由宿主配置持有，不写入 UI 覆盖文件。
 - `Build` 工作流：在 `linux-x64` 与 `win32-x64` runner 上分别构建、测试并打包，产出带平台标识的 tarball 与 SHA-256 工件。
 
@@ -20,6 +19,7 @@
 
 ### Removed
 
+- 公网 SkillHub 契约与 `apiMode` 双模式配置；插件现在只请求内网 SkillHub，不再请求公网评测与内容签名接口。
 - 插件市场全部能力：`skillhub_plugin_search` / `skillhub_plugin_install` 工具、对话插件卡片、侧栏插件市场与已安装插件预览、相关本机 API 与 `/api/v1/plugins*` 远端调用。
 - 在线自更新：设置页「更新」按钮、`api.github.com` release 查询与 npm 在线重装链路。
 - 随之失效的底层模块：`dsh-cli`、`installed-plugins`、`plugin-market`、`self-update`、`ndjson`、`restart`、`live-plugin`、`markdown` 及其测试；插件不再执行 `dsh plugin add` 或依赖 npm/GitHub。

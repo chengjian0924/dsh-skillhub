@@ -248,14 +248,14 @@ test('unzipToFiles reads data-descriptor zip from central directory', () => {
   assert.equal(files['references/t.md'].toString(), 'tpl')
 })
 
-test('install uses apiPrefix for gateway download URLs', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'skillhub-prefix-'))
+test('install uses the /api/v1 download route independent of apiPrefix', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'skillhub-download-'))
   const urls: string[] = []
   const zip = makeZip({ 'SKILL.md': '---\nname: pdf-ocr\n---\n' })
   const cfg = withDefaults({
     skillsDir: dir,
     apiBase: 'http://skillhub.internal',
-    apiPrefix: '/api/web',
+    apiPrefix: '/custom/api',
     timeoutMs: 5000,
     userAgent: 'test',
   })
@@ -265,19 +265,17 @@ test('install uses apiPrefix for gateway download URLs', async () => {
       return { body: zip, contentType: 'application/zip' }
     },
   })
-  assert.equal(urls[0], 'http://skillhub.internal/api/web/v1/download?slug=pdf-ocr&source=dsh')
+  assert.equal(urls[0], 'http://skillhub.internal/api/v1/download?slug=pdf-ocr&source=dsh')
   await rm(dir, { recursive: true, force: true })
 })
 
-test('internal contract downloads through the ClawHub compatibility route', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'skillhub-internal-'))
+test('install passes the canonical slug to the download route', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'skillhub-canonical-'))
   const urls: string[] = []
   const zip = makeZip({ 'SKILL.md': '---\nname: pdf-ocr\n---\n' })
   const cfg = withDefaults({
     skillsDir: dir,
     apiBase: 'http://skillhub.internal',
-    apiMode: 'internal',
-    apiPrefix: '/api/web',
     timeoutMs: 5000,
     userAgent: 'test',
   })

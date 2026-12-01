@@ -90,23 +90,21 @@ dsh plugin --profile web add /绝对路径/to/skillhub/dsh-plugin
 
 | 项 | 说明 |
 | --- | --- |
-| API 根地址 | 默认 `https://api.skillhub.cn`。填协议+主机+端口，**不含路径前缀**；支持 `http://` |
-| API 契约 | `public`（默认）= 公网 SkillHub；`internal` = njcb-agency SkillHub 内网源。切换后立即生效 |
-| API 路径前缀 | 默认 `/api`。内网源填 `/api/web`（搜索接口固定挂在该路径），保存后立即生效 |
+| API 根地址 | 默认 `http://skillhub.internal`。填协议+主机+端口，**不含路径前缀**；支持 `http://` |
+| API 路径前缀 | 默认 `/api/web`（搜索接口挂载路径），保存后立即生效 |
 | 安装目录 | 默认 `$DSH_HOME/skills`（通常是 `~/.dsh/skills`） |
 | 搜索结果上限 | 每批返回的卡片数量，默认 12 |
 | 插件 profile | 留空自动跟随宿主；可指定 `web`、`desktop` 或自定义 profile |
 
-最终请求 URL = **API 根地址 + API 路径前缀 + 接口路径**。例：根地址 `http://skillhub.internal`、前缀 `/api/web` → 搜索请求 `http://skillhub.internal/api/web/skills`。默认值 `/api` 保持原有行为不变。
+最终请求 URL = **API 根地址 + API 路径前缀 + 接口路径**。例：根地址 `http://skillhub.internal`、前缀 `/api/web` → 搜索请求 `http://skillhub.internal/api/web/skills`。
 
 路径前缀校验：必须以 `/` 开头、可含字母数字及 `-._~!$&'()*+,;=:@%/`，最长 128 字符，禁止 `..`。非法值前端会提示，后端拒绝保存并返回原因。
 
-设置 UI 不暴露主页地址与鉴权字段。需要改 `webBase`（详情页「打开主页」的域名，默认 `https://skillhub.cn`）或鉴权开关时，编辑 `{DSH_HOME}/skillhub.json`：
+设置 UI 不暴露主页地址与鉴权字段。需要改 `webBase`（详情页「打开主页」的域名，默认 `http://skillhub.internal`）或鉴权开关时，编辑 `{DSH_HOME}/skillhub.json`：
 
 ```json
 {
   "apiBase": "http://skillhub.internal",
-  "apiMode": "internal",
   "apiPrefix": "/api/web",
   "webBase": "http://skillhub.internal",
   "skillsDir": "/data/skills",
@@ -119,7 +117,7 @@ dsh plugin --profile web add /绝对路径/to/skillhub/dsh-plugin
 }
 ```
 
-**`apiBase` 填根地址，路径前缀交给 `apiPrefix`。** 插件拼成 `apiBase + apiPrefix + /skills`。`apiBase` 尾部误带 `/api` 会被自动剥掉（兼容旧配置）；改路径请用 `apiPrefix`，例如网关场景填 `/api/web`。
+**`apiBase` 填根地址，路径前缀交给 `apiPrefix`。** 插件拼成 `apiBase + apiPrefix + /skills`。`apiBase` 尾部误带 `/api` 会被自动剥掉；改搜索路径请用 `apiPrefix`。详情与下载固定走 `/api/v1` 兼容接口，不受 `apiPrefix` 影响。
 
 `authOptions` 不会写入该覆盖文件；它只来自宿主配置，避免密钥落到本地 UI 配置。
 
@@ -137,34 +135,21 @@ dsh plugin --profile web add /绝对路径/to/skillhub/dsh-plugin
 
 插件只请求 `apiBase` 下的 SkillHub API，并把技能包写到配置的 skills 目录。
 
-**公网模式 `public`**（`apiMode` 默认值，`{prefix}` 由 `apiPrefix` 决定，默认 `/api`）：
-
-| 用途 | 请求 |
-| --- | --- |
-| 搜索 / 浏览 | `GET {apiBase}{prefix}/skills` |
-| 技能详情 | `GET {apiBase}{prefix}/v1/skills/{slug}` |
-| 版本历史 | `GET {apiBase}{prefix}/v1/skills/{slug}/versions` |
-| TRACE 评测 | `GET {apiBase}{prefix}/v1/skills/{slug}/evaluation` |
-| 内容签名 | `GET {apiBase}{prefix}/v1/open/skills/{slug}/versions/{version}/signature` |
-| 安装包 | `GET {apiBase}{prefix}/v1/download?slug={slug}&source=dsh` |
-
-**内网模式 `internal`**（对接 njcb-agency/skillhub，`apiPrefix` 填 `/api/web`，详情与下载走后端自带的 ClawHub 兼容层）：
+对接 njcb-agency/skillhub，`{prefix}` 由 `apiPrefix` 决定，默认 `/api/web`；详情与下载走后端自带的 ClawHub 兼容层：
 
 | 用途 | 请求 | 响应 |
 | --- | --- | --- |
-| 搜索 / 浏览 | `GET {apiBase}/api/web/skills?q={关键词}&sort={downloads\|newest\|rating\|relevance}&page=0&size={N}` | `{code:0, msg, data:{items, total, page, size}}`，外层用 `msg` 不是 `message` |
+| 搜索 / 浏览 | `GET {apiBase}{prefix}/skills?q={关键词}&sort={downloads\|newest\|rating\|relevance}&page=0&size={N}` | `{code:0, msg, data:{items, total, page, size}}`，外层用 `msg` 不是 `message` |
 | 技能详情 | `GET {apiBase}/api/v1/skills/{canonicalSlug}` | 裸对象 `{skill, latestVersion}`，无 `code/data` 包装 |
 | 版本历史 | `GET {apiBase}/api/v1/skills/{namespace}/{slug}/versions?page=0&size=40` | `{code:0, data:{items:[{version, changelog, publishedAt}]}}` |
 | 安装包 | `GET {apiBase}/api/v1/download?slug={canonicalSlug}&source=dsh` | 302 → 预签名地址或 zip 流（自动跟随） |
 
 要点：
-- 内网 `page` **从 0 开始**，`size` 不是 `pageSize`，关键词是 `q` 不是 `keyword`，排序是 `sort` 且没有 `order` 参数。用公网参数请求会命中 `page=1`（第 2 页）并返回 `total>0` 但 `items:[]`——这正是「没有结果，加载更多显示还剩 N 个」的原因。
+- `page` **从 0 开始**，`size` 不是 `pageSize`，关键词是 `q` 不是 `keyword`，排序是 `sort` 且没有 `order` 参数。用公网参数请求会命中 `page=1`（第 2 页）并返回 `total>0` 但 `items:[]`——这正是「没有结果，加载更多显示还剩 N 个」的原因。
 - 单条技能字段为 `displayName` / `summary` / `downloadCount` / `starCount` / `namespace`，版本在 `publishedVersion.version`；插件会映射成卡片字段。
 - canonical slug 规则：`namespace--slug`，`namespace === 'global'` 时省略前缀。插件用它作为详情、下载与安装目录标识。
-- 内网源没有 TRACE 评测与内容签名接口，这两项会自动跳过；列表/详情/下载均匿名可读（公开命名空间）。
-- 下载接口返回 302，插件的 HTTP 层默认跟随重定向。图标地址必须是 `https://`（代理端限制）；内网纯 `http` 图标不会显示。
-
-公网模式下仍保留响应容错：列表字段优先读 `data.skills`，也接受 `data.items` / `data.list` / `data.records`；总数读 `data.total` 或 `data.count`；slug 支持 `id` / `skillId` / `key` 别名。不用展示名兜底，避免中文名拼进下载 URL 导致 404。
+- 没有 TRACE 评测与内容签名接口，这两项会自动跳过；列表/详情/下载均匿名可读（公开命名空间）。
+- 下载接口返回 302，HTTP 层默认跟随重定向。图标地址必须是 `https://`（代理端限制）；内网纯 `http` 图标不会显示。
 
 除上述接口外，插件不访问其他远端服务；不请求 GitHub、npm registry 或任何在线鉴权端点。
 

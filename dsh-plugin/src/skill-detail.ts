@@ -30,21 +30,9 @@ export function overallScore(dimensions: Record<string, unknown> | undefined): n
   return Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10
 }
 
-export async function fetchEvalScore(
-  slug: string,
-  cfg: PluginConfig,
-  deps: DetailDeps = defaultDeps,
-  signal?: AbortSignal,
-): Promise<number | null> {
-  const id = parseSlug(slug)
-  // The internal source has no TRACE evaluation endpoint.
-  if (cfg.apiMode === 'internal') return null
-  try {
-    const raw = await deps.fetchJson<EvalRaw>(url(cfg, id, 'evaluation'), await fetchOpts(cfg), signal)
-    return overallScore(raw.dimensions)
-  } catch {
-    return null
-  }
+/** SkillHub has no TRACE evaluation endpoint; the UI simply shows no score. */
+export async function fetchEvalScore(): Promise<number | null> {
+  return null
 }
 
 export async function fetchSkillTab(
@@ -55,7 +43,7 @@ export async function fetchSkillTab(
   signal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
   const id = parseSlug(slug)
-  if (tab === 'versions' && cfg.apiMode === 'internal') {
+  if (tab === 'versions') {
     const { namespace, slug: bare } = splitCanonical(id)
     const target = `${cfg.apiBase.replace(/\/$/, '')}/api/v1/skills/${encodeURIComponent(namespace)}/${encodeURIComponent(bare)}/versions?page=0&size=40`
     const raw = await deps.fetchJson<InternalVersionList>(target, await fetchOpts(cfg), signal)
@@ -69,59 +57,8 @@ export async function fetchSkillTab(
       })),
     }
   }
-  if (tab === 'evaluation' && cfg.apiMode === 'internal') return { tab, evaluation: null }
-  if (tab === 'versions') {
-    const raw = await deps.fetchJson<VersionList>(url(cfg, id, 'versions'), await fetchOpts(cfg), signal)
-    return {
-      tab,
-      versions: (raw.versions || []).slice(0, 40).map((v) => ({
-        version: String(v.version || ''),
-        changelog: String(v.changelog || '').slice(0, 500),
-        createdAt: Number(v.createdAt) || 0,
-      })),
-    }
-  }
-  if (tab === 'evaluation') {
-    try {
-      const raw = await deps.fetchJson<EvalRaw>(url(cfg, id, 'evaluation'), await fetchOpts(cfg), signal)
-      return { tab, evaluation: sanitizeEval(raw) }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err)
-      if (/404|not found/i.test(msg)) return { tab, evaluation: null }
-      throw err
-    }
-  }
+  if (tab === 'evaluation') return { tab, evaluation: null }
   throw new Error(`未知 tab: ${tab}`)
-}
-
-function sanitizeEval(raw: EvalRaw): Record<string, unknown> {
-  const dimensions: Record<string, unknown> = {}
-  for (const dim of TRACE_DIMS) {
-    const src = raw.dimensions?.[dim.key]
-    if (!src || typeof src !== 'object') continue
-    const items: Record<string, unknown> = {}
-    for (const [key, it] of Object.entries(src.items || {})) {
-      items[key] = { score: Number(it?.score) || 0, userReason: String(it?.userReason || '').slice(0, 400) }
-    }
-    dimensions[dim.key] = {
-      score: dimScore(src),
-      userReason: String(src.userReason || '').slice(0, 1200),
-      items,
-    }
-  }
-  return {
-    userSummary: String(raw.userSummary || raw.summary || '').slice(0, 1200),
-    score: overallScore(raw.dimensions),
-    dimensions,
-  }
-}
-
-function url(cfg: PluginConfig, slug: string, suffix: string): string {
-  return `${cfg.apiBase.replace(/\/$/, '')}${cfg.apiPrefix}/v1/skills/${encodeURIComponent(slug)}/${suffix}`
-}
-
-interface VersionList {
-  versions?: Array<{ version?: string; changelog?: string; createdAt?: number }>
 }
 
 interface InternalVersionList {
@@ -129,10 +66,4 @@ interface InternalVersionList {
   data?: {
     items?: Array<{ version?: string; changelog?: string; publishedAt?: string }>
   }
-}
-
-interface EvalRaw {
-  summary?: string
-  userSummary?: string
-  dimensions?: Record<string, { userReason?: string; items?: Record<string, { score?: number; userReason?: string }> }>
 }
