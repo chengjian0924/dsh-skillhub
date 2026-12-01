@@ -17,6 +17,7 @@ export interface Config extends PluginConfig {}
 
 export const Config: Schema<Config> = Schema.object({
   apiBase: Schema.string().default('https://api.skillhub.cn').description('SkillHub API'),
+  apiMode: Schema.union(['public', 'internal'] as const).default('public').description('API 契约：公网 SkillHub 或内网 SkillHub'),
   apiPrefix: Schema.string().default('/api').description('API 路径前缀；网关场景可填 /api/web'),
   webBase: Schema.string().default('https://skillhub.cn').description('技能主页'),
   skillsDir: Schema.string().description('安装目录，默认 $DSH_HOME/skills'),

@@ -99,7 +99,7 @@ test('desktop tool cards render durable DSH events and surface every state', asy
         name: string
         output: { render: (args: unknown, value: unknown) => unknown; presentationMeta: (args: unknown, value: unknown) => unknown }
       }>()
-      const cfg: PluginConfig = { apiBase: 'https://api.test', apiPrefix: '/api', webBase: 'https://skillhub.cn', skillsDir: '/skills', timeoutMs: 5000, userAgent: 'test', maxResults: 12, sortBy: 'score', authEnabled: false, authProvider: 'none', authOptions: {} }
+      const cfg: PluginConfig = { apiBase: 'https://api.test', apiMode: 'public', apiPrefix: '/api', webBase: 'https://skillhub.cn', skillsDir: '/skills', timeoutMs: 5000, userAgent: 'test', maxResults: 12, sortBy: 'score', authEnabled: false, authProvider: 'none', authOptions: {} }
       applyHost({ tools: { register: (tool: { name: string }) => tools.set(tool.name, tool as never) }, inject: () => {} } as unknown as Context, cfg)
       for (const [name, value, title] of [
         ['skillhub_search', { query: 'pdf', items: [skill], total: 1, offset: 0, hasMore: false }, 'PDF Assistant'],
@@ -226,7 +226,7 @@ test('desktop tool cards render durable DSH events and surface every state', asy
   })
 
   await t.test('config form registers on all three seats and drops the card shell in page view', async () => {
-    const b = bench(undefined, ({ body }) => body.method === 'config' ? { apiBase: 'https://api.skillhub.cn', apiPrefix: '/api/web', skillsDir: '/skills', profile: '', activeProfile: 'desktop', maxResults: 12 } : {})
+    const b = bench(undefined, ({ body }) => body.method === 'config' ? { apiBase: 'http://skillhub.internal', apiMode: 'internal', apiPrefix: '/api/web', skillsDir: '/skills', profile: '', activeProfile: 'desktop', maxResults: 12 } : {})
     try {
       // Bundle page: keyed by the npm package name, not the settings namespace.
       assert.ok(b.slots.has('skillhub-plugin'), 'plugins.bundle.config registered under the package name')
@@ -234,6 +234,11 @@ test('desktop tool cards render durable DSH events and surface every state', asy
       assert.ok(b.slots.has('skillhub'), 'legacy settings.plugin.item still registered')
 
       await b.render('skillhub-plugin', { view: 'page' })
+      const mode = b.container.querySelector<HTMLSelectElement>('#sh-mode')
+      assert.ok(mode, 'API contract selector is rendered')
+      assert.deepEqual([...(mode?.options || [])].map((o) => o.value), ['public', 'internal'])
+      assert.equal(mode?.value, 'internal')
+      assert.match(b.container.textContent || '', /api\/web\/skills\?q&page&size&sort/)
       assert.ok(b.container.querySelector('#sh-prefix'), 'page view renders the form body')
       assert.equal((b.container.querySelector<HTMLInputElement>('#sh-prefix')?.value), '/api/web')
       assert.equal(b.container.querySelector('.sh-cfg-expand'), null, 'no duplicate title/expand control on the bundle page')

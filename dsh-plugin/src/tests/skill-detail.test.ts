@@ -115,6 +115,37 @@ test('fetchSkillTab rejects unknown tab', async () => {
   )
 })
 
+test('internal contract reads paged versions and skips TRACE evaluation', async () => {
+  const cfg = withDefaults({
+    apiBase: 'http://skillhub.internal',
+    apiMode: 'internal',
+    apiPrefix: '/api/web',
+    timeoutMs: 5000,
+  })
+  let seen = ''
+  const versions = await fetchSkillTab('team-a--demo', 'versions', cfg, {
+    fetchJson: async <T>(url: string) => {
+      seen = String(url)
+      return {
+        code: 0,
+        msg: 'success',
+        data: {
+          items: [{ version: '1.2.0', changelog: 'fix', publishedAt: '2026-11-30T10:00:00Z' }],
+          total: 1,
+          page: 0,
+          size: 40,
+        },
+      } as T
+    },
+  })
+  assert.equal(seen, 'http://skillhub.internal/api/v1/skills/team-a/demo/versions?page=0&size=40')
+  const rows = versions.versions as Array<{ version: string; createdAt: number }>
+  assert.equal(rows[0].version, '1.2.0')
+  assert.equal(rows[0].createdAt, Date.parse('2026-11-30T10:00:00Z'))
+  assert.equal(await fetchEvalScore('team-a--demo', cfg), null)
+  assert.deepEqual(await fetchSkillTab('team-a--demo', 'evaluation', cfg), { tab: 'evaluation', evaluation: null })
+})
+
 function testCfg(): PluginConfig {
   return withDefaults({ timeoutMs: 5000, userAgent: 'test' })
 }

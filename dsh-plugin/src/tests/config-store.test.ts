@@ -32,6 +32,20 @@ test('apiPrefix defaults to /api and validates gateway paths', () => {
   assert.throws(() => sanitizePatch({ apiPrefix: `/${'a'.repeat(129)}` }), /128/)
 })
 
+test('apiMode defaults to public and rejects unknown contracts', () => {
+  assert.equal(withDefaults({}).apiMode, 'public')
+  assert.equal(sanitizePatch({ apiMode: 'internal' }).apiMode, 'internal')
+  assert.equal(sanitizePatch({ apiMode: '' }).apiMode, 'public')
+  assert.throws(() => sanitizePatch({ apiMode: 'clawhub' }), /public.*internal/)
+})
+
+test('assignConfig applies apiMode and publicConfig exposes it', () => {
+  const live = withDefaults({})
+  assignConfig(live, { apiMode: 'internal' })
+  assert.equal(live.apiMode, 'internal')
+  assert.equal(publicConfig(live).apiMode, 'internal')
+})
+
 test('assignConfig applies apiPrefix and publicConfig exposes it', () => {
   const live = withDefaults({})
   assignConfig(live, { apiPrefix: '/api/web' })

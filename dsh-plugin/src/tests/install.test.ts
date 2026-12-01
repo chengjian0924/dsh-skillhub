@@ -269,6 +269,28 @@ test('install uses apiPrefix for gateway download URLs', async () => {
   await rm(dir, { recursive: true, force: true })
 })
 
+test('internal contract downloads through the ClawHub compatibility route', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'skillhub-internal-'))
+  const urls: string[] = []
+  const zip = makeZip({ 'SKILL.md': '---\nname: pdf-ocr\n---\n' })
+  const cfg = withDefaults({
+    skillsDir: dir,
+    apiBase: 'http://skillhub.internal',
+    apiMode: 'internal',
+    apiPrefix: '/api/web',
+    timeoutMs: 5000,
+    userAgent: 'test',
+  })
+  await installSkill('team-a--pdf-ocr', cfg, {
+    fetchBytes: async (url: string) => {
+      urls.push(String(url))
+      return { body: zip, contentType: 'application/zip' }
+    },
+  })
+  assert.equal(urls[0], 'http://skillhub.internal/api/v1/download?slug=team-a--pdf-ocr&source=dsh')
+  await rm(dir, { recursive: true, force: true })
+})
+
 function testCfg(skillsDir: string): PluginConfig {
   return withDefaults({ skillsDir, timeoutMs: 5000, userAgent: 'test' })
 }

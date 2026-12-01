@@ -20,6 +20,14 @@ export function sanitizeSortBy(raw: unknown, fallback: SortBy = 'score'): SortBy
   return SORTS.includes(value) ? value : fallback
 }
 
+/** Accept only the two supported upstream contracts. */
+export function sanitizeApiMode(raw: unknown): 'public' | 'internal' {
+  const value = String(raw || '').trim()
+  if (!value || value === 'public') return 'public'
+  if (value === 'internal') return 'internal'
+  throw new Error('API 契约只能是 public（公网）或 internal（内网）')
+}
+
 /** Normalize an API path prefix. Throws on invalid input so the UI can show the reason. */
 export function sanitizeApiPrefix(raw: unknown): string {
   if (raw === undefined || raw === null || raw === '') return '/api'
@@ -39,6 +47,7 @@ export function sanitizeApiPrefix(raw: unknown): string {
 export function publicConfig(cfg: PluginConfig): Omit<PluginConfig, 'userAgent' | 'authOptions'> & { activeProfile: string } {
   return {
     apiBase: cfg.apiBase,
+    apiMode: cfg.apiMode,
     apiPrefix: cfg.apiPrefix,
     webBase: cfg.webBase,
     skillsDir: cfg.skillsDir,
@@ -76,6 +85,7 @@ export function sanitizePatch(raw: Record<string, unknown>): Partial<PluginConfi
     // is a legacy misconfiguration; strip it to avoid /api/api/... (401/404).
     out.apiBase = value.replace(/\/api$/i, '')
   }
+  if (raw.apiMode !== undefined) out.apiMode = sanitizeApiMode(raw.apiMode)
   if (raw.apiPrefix !== undefined) out.apiPrefix = sanitizeApiPrefix(raw.apiPrefix)
   if (typeof raw.webBase === 'string' && /^https?:\/\//i.test(raw.webBase.trim())) out.webBase = raw.webBase.trim().replace(/\/$/, '')
   if (typeof raw.skillsDir === 'string' && raw.skillsDir.trim()) out.skillsDir = raw.skillsDir.trim()
@@ -99,6 +109,7 @@ export function sanitizePatch(raw: Record<string, unknown>): Partial<PluginConfi
 
 export function assignConfig(live: PluginConfig, patch: Partial<PluginConfig>): PluginConfig {
   if (patch.apiBase) live.apiBase = patch.apiBase
+  if (patch.apiMode !== undefined) live.apiMode = patch.apiMode
   if (patch.apiPrefix !== undefined) live.apiPrefix = patch.apiPrefix
   if (patch.webBase) live.webBase = patch.webBase
   if (patch.skillsDir) live.skillsDir = patch.skillsDir
@@ -116,6 +127,7 @@ export function assignConfig(live: PluginConfig, patch: Partial<PluginConfig>): 
 export function withDefaults(config: Partial<PluginConfig>): PluginConfig {
   return {
     apiBase: config.apiBase || 'https://api.skillhub.cn',
+    apiMode: sanitizeApiMode(config.apiMode),
     apiPrefix: sanitizeApiPrefix(config.apiPrefix),
     webBase: config.webBase || 'https://skillhub.cn',
     skillsDir: config.skillsDir || defaultSkillsDir(),

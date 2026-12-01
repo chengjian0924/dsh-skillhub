@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import { collectQueries, fetchSkillCard, flattenDetail, mapIntegrity, mapSecurityReports, mapSkill, mergeBySlug, pageFromOffset, parseSearchResponse, parseSlug, searchSkills } from '../api.js'
+import { canonicalSlug, collectQueries, fetchSkillCard, flattenDetail, mapIntegrity, mapSecurityReports, mapSkill, mergeBySlug, pageFromOffset, parseSearchResponse, parseSlug, searchSkills, splitCanonical } from '../api.js'
 import { categoryLabel, parseCategory } from '../categories.js'
 import { withDefaults } from '../config-store.js'
 import type { PluginConfig, SkillHubListResponse } from '../types.js'
@@ -33,6 +33,27 @@ test('parseSearchResponse marks installed slugs', () => {
 
 test('parseSearchResponse rejects non-zero code', () => {
   assert.throws(() => parseSearchResponse({ code: 1, message: 'fail' }, 'https://skillhub.cn'), /fail/)
+})
+
+test('parseSearchResponse accepts gateway field aliases (items/list/records, count)', () => {
+  const skill = { id: 'gateway-id', name: '内网技能', description: 'desc' }
+  for (const data of [
+    { items: [skill], total: 14 },
+    { list: [skill], count: 14 },
+    { records: [skill], total: 14 },
+  ]) {
+    const parsed = parseSearchResponse({ code: 0, data } as never, 'https://skillhub.cn')
+    assert.equal(parsed.total, 14)
+    assert.equal(parsed.items.length, 1)
+    assert.equal(parsed.items[0].slug, 'gateway-id')
+    assert.equal(parsed.items[0].name, '内网技能')
+  }
+})
+
+test('mapSkill falls back through slug aliases but never invents one from display name', () => {
+  assert.equal(mapSkill({ skillId: 'a-skill', name: 'x' } as never, 'https://skillhub.cn')?.slug, 'a-skill')
+  assert.equal(mapSkill({ key: 'k-skill' } as never, 'https://skillhub.cn')?.slug, 'k-skill')
+  assert.equal(mapSkill({ name: 'My Private Skill' } as never, 'https://skillhub.cn'), null, 'display name must not become a download slug')
 })
 
 test('mapSkill skips empty slug', () => {
@@ -109,6 +130,26 @@ test('apiPrefix /api/web routes search to gateway paths', async () => {
     },
   })
   assert.match(seen, /^http:\/\/skillhub\.internal\/api\/web\/skills\?/)
+})
+
+test('searchSkills retries page 0 when a zero-based gateway returns total but empty page 1', async () => {
+  const cfg = testCfg({ apiBase: 'http://skillhub.internal', apiPrefix: '/api/web' })
+  const pages: string[] = []
+  const zeroBased = { code: 0, data: { items: [fixture.data!.skills![0]], total: 14 } }
+  const result = await searchSkills('', {
+    cfg,
+    limit: 48,
+    offset: 0,
+    fetchJsonImpl: async <T>(url: string) => {
+      const page = new URL(url).searchParams.get('page')
+      pages.push(String(page))
+      return (page === '0' ? zeroBased : { code: 0, data: { items: [], total: 14 } }) as T
+    },
+  })
+  assert.deepEqual(pages, ['1', '0'])
+  assert.equal(result.items.length, 1)
+  assert.equal(result.total, 14)
+  assert.equal(result.hasMore, true)
 })
 
 test('collectQueries keeps the main keyword and unique synonyms', () => {
@@ -291,6 +332,92 @@ test('parseSlug rejects backslash and null bytes', () => {
 test('collectQueries drops short tokens and caps at four', () => {
   assert.deepEqual(collectQueries('a'), [])
   assert.equal(collectQueries('主词', ['aa', 'bb', 'cc', 'dd', 'ee']).length, 4)
+})
+
+test('canonical slug uses namespace--slug and omits global', () => {
+  assert.equal(canonicalSlug('global', 'demo'), 'demo')
+  assert.equal(canonicalSlug('team-a', 'demo'), 'team-a--demo')
+  assert.deepEqual(splitCanonical('team-a--demo'), { namespace: 'team-a', slug: 'demo' })
+  assert.deepEqual(splitCanonical('demo'), { namespace: 'global', slug: 'demo' })
+})
+
+test('internal contract sends q/zero-based page/size/sort and maps Java ApiResponse items', async () => {
+  const cfg = testCfg({ apiBase: 'http://skillhub.internal', apiMode: 'internal', apiPrefix: '/api/web' })
+  const seen: string[] = []
+  const result = await searchSkills('pdf', {
+    cfg,
+    limit: 12,
+    fetchJsonImpl: async <T>(url: string) => {
+      seen.push(String(url))
+      return {
+        code: 0,
+        msg: 'success',
+        data: {
+          items: [{
+            id: 7,
+            slug: 'pdf-ocr',
+            displayName: 'PDF OCR',
+            summary: 'Extract text',
+            namespace: 'team-a',
+            downloadCount: 42,
+            starCount: 3,
+            publishedVersion: { version: '1.2.0' },
+          }],
+          total: 14,
+          page: 0,
+          size: 12,
+        },
+      } as T
+    },
+  })
+  const u = new URL(seen[0])
+  assert.equal(u.pathname, '/api/web/skills')
+  assert.equal(u.searchParams.get('q'), 'pdf')
+  assert.equal(u.searchParams.get('page'), '0')
+  assert.equal(u.searchParams.get('size'), '12')
+  assert.equal(u.searchParams.get('sort'), 'relevance')
+  assert.equal(u.searchParams.has('keyword'), false)
+  assert.equal(u.searchParams.has('pageSize'), false)
+  assert.equal(result.total, 14)
+  assert.equal(result.items.length, 1)
+  assert.equal(result.items[0].slug, 'team-a--pdf-ocr')
+  assert.equal(result.items[0].name, 'PDF OCR')
+  assert.equal(result.items[0].description, 'Extract text')
+  assert.equal(result.items[0].downloads, 42)
+  assert.equal(result.items[0].version, '1.2.0')
+})
+
+test('internal browsing defaults to downloads sort and still starts at page zero', async () => {
+  const cfg = testCfg({ apiBase: 'http://skillhub.internal', apiMode: 'internal', apiPrefix: '/api/web' })
+  let seen = ''
+  await searchSkills('', {
+    cfg,
+    limit: 20,
+    fetchJsonImpl: async <T>(url: string) => {
+      seen = String(url)
+      return { code: 0, msg: 'success', data: { items: [], total: 0 } } as T
+    },
+  })
+  const u = new URL(seen)
+  assert.equal(u.searchParams.get('sort'), 'downloads')
+  assert.equal(u.searchParams.get('page'), '0')
+  assert.equal(u.searchParams.has('q'), false)
+})
+
+test('internal detail uses the ClawHub compatibility route and skips signature', async () => {
+  const cfg = testCfg({ apiBase: 'http://skillhub.internal', apiMode: 'internal', apiPrefix: '/api/web' })
+  const urls: string[] = []
+  const card = await fetchSkillCard('team-a--demo', cfg, undefined, undefined, async <T>(url: string) => {
+    urls.push(String(url))
+    return {
+      skill: { slug: 'team-a--demo', displayName: 'Demo', summary: 'S', stats: { downloads: 9 } },
+      latestVersion: { version: '1.0.0' },
+    } as T
+  })
+  assert.deepEqual(urls, ['http://skillhub.internal/api/v1/skills/team-a--demo'])
+  assert.equal(card?.name, 'Demo')
+  assert.equal(card?.version, '1.0.0')
+  assert.equal(card?.downloads, 9)
 })
 
 function testCfg(overrides: Partial<PluginConfig> = {}): PluginConfig {

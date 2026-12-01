@@ -1,4 +1,4 @@
-import { fetchOpts, parseSlug } from './api.js'
+import { fetchOpts, parseSlug, splitCanonical } from './api.js'
 import { fetchJson } from './http.js'
 import type { PluginConfig } from './types.js'
 
@@ -37,6 +37,8 @@ export async function fetchEvalScore(
   signal?: AbortSignal,
 ): Promise<number | null> {
   const id = parseSlug(slug)
+  // The internal source has no TRACE evaluation endpoint.
+  if (cfg.apiMode === 'internal') return null
   try {
     const raw = await deps.fetchJson<EvalRaw>(url(cfg, id, 'evaluation'), await fetchOpts(cfg), signal)
     return overallScore(raw.dimensions)
@@ -53,6 +55,21 @@ export async function fetchSkillTab(
   signal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
   const id = parseSlug(slug)
+  if (tab === 'versions' && cfg.apiMode === 'internal') {
+    const { namespace, slug: bare } = splitCanonical(id)
+    const target = `${cfg.apiBase.replace(/\/$/, '')}/api/v1/skills/${encodeURIComponent(namespace)}/${encodeURIComponent(bare)}/versions?page=0&size=40`
+    const raw = await deps.fetchJson<InternalVersionList>(target, await fetchOpts(cfg), signal)
+    const rows = raw.data?.items || []
+    return {
+      tab,
+      versions: rows.slice(0, 40).map((v) => ({
+        version: String(v.version || ''),
+        changelog: String(v.changelog || '').slice(0, 500),
+        createdAt: Date.parse(String(v.publishedAt || '')) || 0,
+      })),
+    }
+  }
+  if (tab === 'evaluation' && cfg.apiMode === 'internal') return { tab, evaluation: null }
   if (tab === 'versions') {
     const raw = await deps.fetchJson<VersionList>(url(cfg, id, 'versions'), await fetchOpts(cfg), signal)
     return {
@@ -105,6 +122,13 @@ function url(cfg: PluginConfig, slug: string, suffix: string): string {
 
 interface VersionList {
   versions?: Array<{ version?: string; changelog?: string; createdAt?: number }>
+}
+
+interface InternalVersionList {
+  code?: number
+  data?: {
+    items?: Array<{ version?: string; changelog?: string; publishedAt?: string }>
+  }
 }
 
 interface EvalRaw {
