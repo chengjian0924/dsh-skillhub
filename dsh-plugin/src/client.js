@@ -105,6 +105,7 @@ window.__ModuleLoader__.load({
 .sh-cfg-ch{color:var(--dsw-alias-label-tertiary,#6b7280);flex:none;width:14px;height:14px;transition:transform .16s;display:block;pointer-events:none}
 .sh-cfg.open .sh-cfg-ch{transform:rotate(180deg)}
 .sh-cfg-b{border-top:1px solid var(--dsw-alias-border-l2,#e5e7eb);margin:0 16px;padding:8px 0 12px}
+.sh-cfg-page .sh-cfg-b{border-top:0;margin:0;padding:0}
 .sh-cfg-f{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid var(--dsw-alias-border-l2,#eee)}
 .sh-cfg-f:first-child{border-top:0}
 .sh-cfg-f label{font-size:13px;font-weight:500;color:var(--dsw-alias-label-primary,inherit)}
@@ -1341,7 +1342,11 @@ window.__ModuleLoader__.load({
     function ConfigCard(props) {
       useEffect(() => ensureCss(), []);
       const tr = typeof props.t === "function" ? props.t : lookup;
-      const [open, setOpen] = useState(false);
+      // The Plugins page declares `plugins.bundle.config` with view: 'page'
+      // and draws the title, icon and breadcrumb itself. Only the form body
+      // belongs to that seat; a collapsible card would nest a second shell.
+      const page = props?.view === "page";
+      const [open, setOpen] = useState(page);
       const [saved, setSaved] = useState(emptyDraft);
       const [draft, setDraft] = useState(emptyDraft);
       const [saving, setSaving] = useState(false);
@@ -1379,6 +1384,67 @@ window.__ModuleLoader__.load({
           setSaving(false);
         }
       };
+      const body = h("div", { className: "sh-cfg-b" },
+        h("div", { className: "sh-cfg-f" },
+          h("label", { htmlFor: "sh-api" }, tr("cfg.api")),
+          h("input", {
+            id: "sh-api",
+            type: "text",
+            value: draft.apiBase,
+            onChange: (e) => setDraft({ ...draft, apiBase: e.target.value }),
+          }),
+        ),
+        h("div", { className: "sh-cfg-f" },
+          h("label", { htmlFor: "sh-prefix" }, tr("cfg.apiPrefix")),
+          h("input", {
+            id: "sh-prefix",
+            type: "text",
+            value: draft.apiPrefix,
+            placeholder: DEFAULT_API_PREFIX,
+            onChange: (e) => setDraft({ ...draft, apiPrefix: e.target.value }),
+          }),
+          h("p", { className: "sh-hint" }, tr("cfg.apiPrefixHint")),
+          validateApiPrefix(draft.apiPrefix) ? h("p", { className: "sh-cfg-err" }, validateApiPrefix(draft.apiPrefix)) : null,
+        ),
+        h("div", { className: "sh-cfg-f" },
+          h("label", { htmlFor: "sh-dir" }, tr("cfg.dir")),
+          h("input", {
+            id: "sh-dir",
+            type: "text",
+            value: draft.skillsDir,
+            onChange: (e) => setDraft({ ...draft, skillsDir: e.target.value }),
+          }),
+        ),
+        h("div", { className: "sh-cfg-f" },
+          h("label", { htmlFor: "sh-profile" }, tr("cfg.profile")),
+          h("input", {
+            id: "sh-profile",
+            type: "text",
+            value: draft.profile,
+            placeholder: activeProfile,
+            onChange: (e) => setDraft({ ...draft, profile: e.target.value }),
+          }),
+        ),
+        activeProfile ? h("p", { className: "sh-hint" }, tr("cfg.activeProfile", { name: activeProfile })) : null,
+        h("div", { className: "sh-cfg-f" },
+          h("label", { htmlFor: "sh-max" }, tr("cfg.max")),
+          h("input", {
+            id: "sh-max",
+            type: "number",
+            min: 1,
+            max: 80,
+            value: draft.maxResults,
+            onChange: (e) => setDraft({ ...draft, maxResults: Number(e.target.value) || 12 }),
+          }),
+        ),
+        h("div", { className: "sh-cfg-ft" },
+          err ? h("p", { className: "sh-cfg-err" }, err) : null,
+          h("button", { type: "button", className: "sh-cfg-disc", disabled: !dirty || saving, onClick: () => setDraft(saved) }, tr("cfg.discard")),
+          h("button", { type: "button", className: "sh-cfg-save", disabled: !dirty || saving, onClick: save }, saving ? tr("cfg.saving") : tr("cfg.save")),
+        ),
+      );
+      if (page) return h(I18nProvider, { t: tr }, h("div", { className: "sh-cfg sh-cfg-page" }, body));
+      if (props?.view === "summary") return null;
       return h(I18nProvider, { t: tr },
         h("li", { className: "sh-cfg-item" },
         h("div", { className: "sh-cfg" + (open ? " open" : "") },
@@ -1402,65 +1468,7 @@ window.__ModuleLoader__.load({
               onClick: () => setOpen((v) => !v),
             }, h(ChevronDown, { className: "sh-cfg-ch" })),
           ),
-          open ? h("div", { className: "sh-cfg-b" },
-            h("div", { className: "sh-cfg-f" },
-              h("label", { htmlFor: "sh-api" }, tr("cfg.api")),
-              h("input", {
-                id: "sh-api",
-                type: "text",
-                value: draft.apiBase,
-                onChange: (e) => setDraft({ ...draft, apiBase: e.target.value }),
-              }),
-            ),
-            h("div", { className: "sh-cfg-f" },
-              h("label", { htmlFor: "sh-prefix" }, tr("cfg.apiPrefix")),
-              h("input", {
-                id: "sh-prefix",
-                type: "text",
-                value: draft.apiPrefix,
-                placeholder: DEFAULT_API_PREFIX,
-                onChange: (e) => setDraft({ ...draft, apiPrefix: e.target.value }),
-              }),
-              h("p", { className: "sh-hint" }, tr("cfg.apiPrefixHint")),
-              validateApiPrefix(draft.apiPrefix) ? h("p", { className: "sh-cfg-err" }, validateApiPrefix(draft.apiPrefix)) : null,
-            ),
-            h("div", { className: "sh-cfg-f" },
-              h("label", { htmlFor: "sh-dir" }, tr("cfg.dir")),
-              h("input", {
-                id: "sh-dir",
-                type: "text",
-                value: draft.skillsDir,
-                onChange: (e) => setDraft({ ...draft, skillsDir: e.target.value }),
-              }),
-            ),
-            h("div", { className: "sh-cfg-f" },
-              h("label", { htmlFor: "sh-profile" }, tr("cfg.profile")),
-              h("input", {
-                id: "sh-profile",
-                type: "text",
-                value: draft.profile,
-                placeholder: activeProfile,
-                onChange: (e) => setDraft({ ...draft, profile: e.target.value }),
-              }),
-            ),
-            activeProfile ? h("p", { className: "sh-hint" }, tr("cfg.activeProfile", { name: activeProfile })) : null,
-            h("div", { className: "sh-cfg-f" },
-              h("label", { htmlFor: "sh-max" }, tr("cfg.max")),
-              h("input", {
-                id: "sh-max",
-                type: "number",
-                min: 1,
-                max: 80,
-                value: draft.maxResults,
-                onChange: (e) => setDraft({ ...draft, maxResults: Number(e.target.value) || 12 }),
-              }),
-            ),
-            h("div", { className: "sh-cfg-ft" },
-              err ? h("p", { className: "sh-cfg-err" }, err) : null,
-              h("button", { type: "button", className: "sh-cfg-disc", disabled: !dirty || saving, onClick: () => setDraft(saved) }, tr("cfg.discard")),
-              h("button", { type: "button", className: "sh-cfg-save", disabled: !dirty || saving, onClick: save }, saving ? tr("cfg.saving") : tr("cfg.save")),
-            ),
-          ) : null,
+          open ? body : null,
         ),
       ));
     }
@@ -1959,10 +1967,30 @@ window.__ModuleLoader__.load({
         { name: "tool.call.toolview", key: "skillhub_list", locale: "skillhub" },
         compactToolView(ListToolView),
       ));
+      // Legacy seat (dsh <= 0.1.6). `slots.inject` waits for the declaration,
+      // so on a host that retired this slot the callback never runs: no error,
+      // no duplicate card. The two seats below are the current homes.
       slots.inject("settings.plugin.item", () => registerSlot(
         slots,
         { name: "settings.plugin.item", key: "skillhub", locale: "skillhub" },
         ConfigCard,
+      ));
+      // The bundle's own page in the Plugins section. Keyed by the npm package
+      // name from cordis.patch.yml, NOT the settings namespace (`skillhub`).
+      // The page renders `view: 'page'` and draws its own title/breadcrumb;
+      // ConfigCard drops the collapsible shell for that view.
+      slots.inject("plugins.bundle.config", () => registerSlot(
+        slots,
+        { name: "plugins.bundle.config", key: "skillhub-plugin", locale: "skillhub" },
+        ConfigCard,
+      ));
+      // Same form, reachable from Settings -> Plugins as a tab beside the
+      // host's own. Both seats are deliberate: one is the bundle page, the
+      // other is the settings section entry.
+      slots.inject("settings.plugins.tab", () => registerSlot(
+        slots,
+        { name: "settings.plugins.tab", id: "skillhub-tab", order: 60, label: () => "SkillHub", locale: "skillhub" },
+        (props) => h(ConfigCard, { ...props, view: "page" }),
       ));
       slots.inject("main", () => registerSlot(
         slots,

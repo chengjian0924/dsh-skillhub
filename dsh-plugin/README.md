@@ -80,7 +80,13 @@ dsh plugin --profile web add /绝对路径/to/skillhub/dsh-plugin
 
 ## 配置
 
-打开 **设置 → 插件 → 插件配置 → SkillHub**：
+新版 DSH（0.1.7+）有**两个入口**都能打开同一份配置表单：
+- **插件页 → SkillHub 包 → 配置**（`plugins.bundle.config`）；
+- **设置 → 插件 → SkillHub 标签页**（`settings.plugins.tab`）。
+
+旧版 DSH（<= 0.1.6）用 **设置 → 插件 → 插件配置 → SkillHub**（`settings.plugin.item`）。三个入口按宿主声明的 slot 自动生效，互不冲突。
+
+注意：0.1.7+ 移除了 `settings.plugin.item` slot 与 `settings.register()` API；插件已做能力检测，配置命名空间由宿主从导出的 `Config` schema 自动派生，无需手改配置文件。
 
 | 项 | 说明 |
 | --- | --- |

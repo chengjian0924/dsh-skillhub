@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { renderInstall, renderList, renderSearch } from '../host.js'
-import type { InstalledSkill, SearchResult, SkillCard } from '../types.js'
+import { apply, renderInstall, renderList, renderSearch } from '../host.js'
+import type { Context } from '@deepseek-ai/cordis'
+import type { InstalledSkill, PluginConfig, SearchResult, SkillCard } from '../types.js'
 
 function card(partial: Partial<SkillCard>): SkillCard {
   return {
@@ -68,4 +69,35 @@ test('renderList handles empty and versioned skills', () => {
     { slug: 'demo', name: 'Demo', description: '', version: '1.2.0', path: '/tmp/skills/demo' },
   ]
   assert.match(renderList({ items, skillsDir: '/tmp/skills' }), /Demo \(demo\) v1\.2\.0/)
+})
+
+const config: PluginConfig = {
+  apiBase: 'https://api.test', apiPrefix: '/api', webBase: 'https://skillhub.cn', skillsDir: '/skills',
+  timeoutMs: 5000, userAgent: 'test', maxResults: 12, sortBy: 'score',
+  authEnabled: false, authProvider: 'none', authOptions: {},
+}
+
+function hostWithSettings(settings: unknown): { ctx: Context; injections: string[] } {
+  const injections: string[] = []
+  const ctx = {
+    tools: { register: () => {} },
+    inject: (names: string[], cb: (c: unknown) => void) => {
+      injections.push(...names)
+      if (names.includes('settings')) cb({ settings })
+    },
+  } as unknown as Context
+  return { ctx, injections }
+}
+
+test('host registers a legacy settings namespace only when the service has register()', () => {
+  const calls: Array<[string, unknown]> = []
+  const legacy = hostWithSettings({ register: (ns: string, schema: unknown) => calls.push([ns, schema]) })
+  apply(legacy.ctx, config)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0][0], 'skillhub')
+
+  // dsh >= 0.1.7: SettingsForms has describe/update but no register.
+  // The old code threw TypeError here, silently swallowed by Cordis.
+  const modern = hostWithSettings({ describe: () => [] })
+  assert.doesNotThrow(() => apply(modern.ctx, config))
 })

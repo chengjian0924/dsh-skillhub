@@ -224,4 +224,20 @@ test('desktop tool cards render durable DSH events and surface every state', asy
       assert.match(b.container.textContent || '', /Current target: desktop/)
     } finally { await b.close() }
   })
+
+  await t.test('config form registers on all three seats and drops the card shell in page view', async () => {
+    const b = bench(undefined, ({ body }) => body.method === 'config' ? { apiBase: 'https://api.skillhub.cn', apiPrefix: '/api/web', skillsDir: '/skills', profile: '', activeProfile: 'desktop', maxResults: 12 } : {})
+    try {
+      // Bundle page: keyed by the npm package name, not the settings namespace.
+      assert.ok(b.slots.has('skillhub-plugin'), 'plugins.bundle.config registered under the package name')
+      assert.ok(b.slots.has('skillhub-tab'), 'settings.plugins.tab registered')
+      assert.ok(b.slots.has('skillhub'), 'legacy settings.plugin.item still registered')
+
+      await b.render('skillhub-plugin', { view: 'page' })
+      assert.ok(b.container.querySelector('#sh-prefix'), 'page view renders the form body')
+      assert.equal((b.container.querySelector<HTMLInputElement>('#sh-prefix')?.value), '/api/web')
+      assert.equal(b.container.querySelector('.sh-cfg-expand'), null, 'no duplicate title/expand control on the bundle page')
+      assert.ok(b.container.querySelector('.sh-cfg-page'), 'page view uses the shell-free wrapper')
+    } finally { await b.close() }
+  })
 })

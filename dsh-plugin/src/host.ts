@@ -187,12 +187,16 @@ export function apply(ctx: Context, config: Config): void {
     server.register({ kind: 'exact', path: '/skillhub/icon', handler: (req, res) => handleIcon(req, res, cfg) })
   })
 
-  // 插件配置页按 Host settings 命名空间分发 settings.plugin.item。
+  // 新版 Host（dsh >= 0.1.7）从插件导出的 Config schema 自动派生配置命名空间，
+  // settings 服务不再提供 register()。旧版提供 register 时仍注册一次以兼容，
+  // 否则保留 schema 导出即可，避免 TypeError 被 Cordis 静默吞掉。
   ctx.inject(['settings'], (c) => {
     const settings = (c as unknown as {
-      settings: { register: (ns: string, schema: typeof Config, options?: { base?: Config }) => void }
+      settings?: { register?: (ns: string, schema: typeof Config, options?: { base?: Config }) => void }
     }).settings
-    settings.register('skillhub', Config, { base: config })
+    if (typeof settings?.register === 'function') {
+      settings.register('skillhub', Config, { base: config })
+    }
   })
 }
 

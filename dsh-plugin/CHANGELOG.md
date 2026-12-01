@@ -6,10 +6,15 @@
 
 ### Added
 
+- 适配 DSH 0.1.7+ 配置入口：新增 `plugins.bundle.config`（插件页）与 `settings.plugins.tab`（设置→插件）两个 slot，保留旧版 `settings.plugin.item`；配置表单在页面视图下去掉可折叠卡片外壳。
 - 可插拔鉴权扩展点：`auth.ts` 提供 `AuthProvider` 接口、提供者注册表与统一 `authHeaders()` 入口；配置新增 `authEnabled` / `authProvider` / `authOptions` 开关，默认关闭且不发起任何在线鉴权。
 - 新增 `apiPrefix` 配置（默认 `/api`）：网关场景可在设置 UI 填 `/api/web`，所有 SkillHub 接口路径随之变为 `{apiBase}/api/web/...`，保存后立即生效；含格式校验与错误提示。`apiBase` 尾部误带的 `/api` 会被自动剥除。
 - 离线私有源说明：插件只需 `apiBase` 指向内网 SkillHub API；鉴权参数由宿主配置持有，不写入 UI 覆盖文件。
 - `Build` 工作流：在 `linux-x64` 与 `win32-x64` runner 上分别构建、测试并打包，产出带平台标识的 tarball 与 SHA-256 工件。
+
+### Fixed
+
+- Host 侧对 `settings.register()` 做能力检测；新版 `SettingsForms` 无该方法时不再抛被 Cordis 吞掉的 TypeError，配置命名空间由宿主直接从 `Config` schema 派生。
 
 ### Removed
 
