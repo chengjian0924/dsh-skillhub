@@ -42,13 +42,14 @@ test('parseSearchResponse maps Java ApiResponse items into cards', () => {
   assert.equal(card.downloads, 42)
   assert.equal(card.stars, 3)
   assert.equal(card.version, '1.2.0')
-  assert.equal(card.pageUrl, `${WEB}/skills/team-a--pdf-ocr`)
+  assert.equal(card.pageUrl, `${WEB}/space/team-a/pdf-ocr`)
 })
 
 test('parseSearchResponse omits the namespace prefix for global skills', () => {
   const parsed = parseSearchResponse(payload([summary({ namespaceName: 'global', slug: 'demo' })]), WEB)
   assert.equal(parsed.items[0].slug, 'demo')
   assert.equal(parsed.items[0].id, '@global/demo')
+  assert.equal(parsed.items[0].pageUrl, `${WEB}/space/global/demo`)
 })
 
 test('parseSearchResponse marks installed slugs', () => {
@@ -72,13 +73,37 @@ test('pageFromOffset converts offset to a one-based internal page', () => {
   assert.deepEqual(pageFromOffset(5, 12), { page: 1, pageSize: 12, skip: 5 })
 })
 
-test('parseSlug accepts canonical names but rejects traversal', () => {
-  assert.equal(parseSlug('@user_290ac21c/find-skill'), 'find-skill')
+test('parseSlug keeps internal canonical and Unicode coordinates verbatim', () => {
   assert.equal(parseSlug('team-a--pdf-ocr'), 'team-a--pdf-ocr')
+  assert.equal(parseSlug('研发组--周报助手'), '研发组--周报助手')
+  assert.equal(parseSlug('🚀-rocket'), '🚀-rocket')
+  assert.equal(parseSlug('My-Skill'), 'My-Skill')
+  assert.equal(parseSlug('v1.2.0'), 'v1.2.0')
+  assert.equal(parseSlug('  demo  '), 'demo')
+})
+
+test('parseSlug still blocks path traversal and directory-unsafe values', () => {
   assert.throws(() => parseSlug('../etc'), /无效 slug/)
   assert.throws(() => parseSlug('a\\b'), /无效 slug/)
+  assert.throws(() => parseSlug('@team-a/pdf-ocr'), /无效 slug/)
   assert.throws(() => parseSlug('abc\0'), /无效 slug/)
+  assert.throws(() => parseSlug('ab\nc'), /无效 slug/)
+  assert.throws(() => parseSlug('-lead'), /无效 slug/)
+  assert.throws(() => parseSlug('trail-'), /无效 slug/)
+  assert.throws(() => parseSlug('x'.repeat(257)), /无效 slug/)
   assert.throws(() => parseSlug(''), /无效 slug/)
+})
+
+test('pageUrl targets the internal /space route and URL-encodes Unicode coordinates', () => {
+  const cjk = parseSearchResponse(payload([summary({ namespaceName: '研发组', slug: '周报助手' })]), WEB)
+  assert.equal(cjk.items[0].slug, '研发组--周报助手')
+  assert.equal(
+    cjk.items[0].pageUrl,
+    `${WEB}/space/${encodeURIComponent('研发组')}/${encodeURIComponent('周报助手')}`,
+  )
+  const emoji = parseSearchResponse(payload([summary({ namespaceName: 'team-a', slug: '🚀-rocket' })]), WEB)
+  assert.equal(emoji.items[0].pageUrl, `${WEB}/space/team-a/${encodeURIComponent('🚀-rocket')}`)
+  assert.match(emoji.items[0].pageUrl, /%F0%9F%9A%80-rocket$/)
 })
 
 test('category helpers', () => {

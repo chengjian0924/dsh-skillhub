@@ -16,6 +16,8 @@
 ### Fixed
 
 - Host 侧对 `settings.register()` 做能力检测；新版 `SettingsForms` 无该方法时不再抛被 Cordis 吞掉的 TypeError，配置命名空间由宿主直接从 `Config` schema 派生。
+- `parseSlug` 放行内网合法的 Unicode slug（中文、emoji）、`namespace--slug` canonical 坐标与点号，且不再小写化或剥离 `@owner/` 前缀；仅拦截路径分隔符、控制字符、`..`、首尾连字符/点号及超长值，修复中文技能详情/安装时报「无效 slug」。
+- 「打开主页」改用内网门户真实路由 `/space/{namespace}/{slug}`；`webBase` 默认由 `apiBase` 推导同源地址（Host schema 留空即跟随），不再默认 `https://skillhub.cn`，修复离线环境下链接失败。
 
 ### Removed
 

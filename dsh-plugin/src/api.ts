@@ -17,13 +17,25 @@ import type {
   SortBy,
 } from './types.js'
 
+/**
+ * Skill slugs on the internal portal are opaque coordinates, not ASCII tokens.
+ * `SkillValidator` accepts Unicode letters/digits/symbols (`\p{L}\p{N}\p{So}`),
+ * so a slug may contain CJK characters or emoji, and the list API returns
+ * `namespace--slug` canonical ids. Lowercasing, stripping an `@owner/` prefix
+ * or splitting on `/` corrupts the coordinate used by /api/v1 detail, version
+ * and download routes, and used to produce "无效 slug" on otherwise valid cards.
+ *
+ * Only guard against values that could escape a URL path or the local skills
+ * directory: control chars, path separators, traversal, leading/trailing
+ * hyphens/dots, and excessive length. Everything else is passed through intact.
+ */
 export function parseSlug(raw: string): string {
-  const trimmed = String(raw || '').trim()
-  if (!trimmed || trimmed.includes('..') || trimmed.includes('\\') || trimmed.includes('\0')) throw new Error('无效 slug')
-  const s = trimmed.replace(/^@/, '')
-  const slug = s.includes('/') ? s.split('/').filter(Boolean).pop() || '' : s
-  if (!/^[a-z0-9][a-z0-9_-]{0,127}$/i.test(slug)) throw new Error('无效 slug')
-  return slug.toLowerCase()
+  const trimmed = String(raw ?? '').trim()
+  if (!trimmed || trimmed.length > 256) throw new Error('无效 slug')
+  if (/[\u0000-\u001f\u007f]/.test(trimmed)) throw new Error('无效 slug')
+  if (/[\\/]/.test(trimmed) || trimmed.includes('..')) throw new Error('无效 slug')
+  if (/^[-.]|[-.]$/.test(trimmed)) throw new Error('无效 slug')
+  return trimmed
 }
 
 /**
@@ -119,6 +131,10 @@ export function mapSkill(raw: SkillHubSkillRaw, webBase: string, installed?: Set
   const description = String(raw.description_zh || raw.description || '').trim()
   const category = String(raw.category || '').trim()
   const id = String(raw.namespace?.canonicalName || `@${raw.ownerName || 'skill'}/${slug}`)
+  // The internal portal renders a skill at /space/$namespace/$slug. The public
+  // /skills/{slug} route does not exist there, so "打开主页" used to fail.
+  const { namespace, slug: bareSlug } = splitCanonical(slug)
+  const pageUrl = `${webBase.replace(/\/$/, '')}/space/${encodeURIComponent(namespace)}/${encodeURIComponent(bareSlug)}`
   const card: SkillCard = {
     id,
     slug,
@@ -130,7 +146,7 @@ export function mapSkill(raw: SkillHubSkillRaw, webBase: string, installed?: Set
     downloads: Number(raw.downloads) || 0,
     stars: Number(raw.stars) || 0,
     installs: Number(raw.installs) || 0,
-    pageUrl: `${webBase.replace(/\/$/, '')}/skills/${encodeURIComponent(slug)}`,
+    pageUrl,
     owner: raw.ownerName || raw.namespace?.handle,
     installed: installed?.has(slug) || false,
   }

@@ -269,6 +269,24 @@ test('install uses the /api/v1 download route independent of apiPrefix', async (
   await rm(dir, { recursive: true, force: true })
 })
 
+test('install accepts a Unicode canonical slug and encodes the download URL', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'skillhub-unicode-'))
+  const urls: string[] = []
+  const zip = makeZip({ 'SKILL.md': '---\nname: 周报助手\n---\n' })
+  const cfg = testCfg(dir)
+  const result = await installSkill('研发组--🚀周报', cfg, {
+    fetchBytes: async (url: string) => {
+      urls.push(String(url))
+      return { body: zip, contentType: 'application/zip' }
+    },
+  })
+  const encoded = encodeURIComponent('研发组--🚀周报')
+  assert.equal(urls[0], `http://skillhub.internal/api/v1/download?slug=${encoded}&source=dsh`)
+  assert.equal(result.slug, '研发组--🚀周报')
+  assert.match(await readFile(join(result.path, 'SKILL.md'), 'utf8'), /周报助手/)
+  await rm(dir, { recursive: true, force: true })
+})
+
 test('install passes the canonical slug to the download route', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'skillhub-canonical-'))
   const urls: string[] = []

@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](https://nodejs.org)
 
-DeepSeek Harness 的 [SkillHub](https://skillhub.cn) 插件：在对话中搜索 SkillHub 技能、查看详情，并安装到 Harness 可发现的 skills 目录。
+DeepSeek Harness 的内网 SkillHub 插件：在对话中搜索私有部署的 SkillHub 技能、查看详情，并安装到 Harness 可发现的 skills 目录（不访问公网站点）。
 
 **本版本面向离线/私有化部署**：不启用鉴权，不含 DSH 插件市场，不含在线自更新，不与 npm registry、GitHub API 或 GitHub raw 内容发生运行时交互。Skill 的发现与下载只走配置中的 `apiBase`。
 
@@ -100,7 +100,7 @@ dsh plugin --profile web add /绝对路径/to/skillhub/dsh-plugin
 
 路径前缀校验：必须以 `/` 开头、可含字母数字及 `-._~!$&'()*+,;=:@%/`，最长 128 字符，禁止 `..`。非法值前端会提示，后端拒绝保存并返回原因。
 
-设置 UI 不暴露主页地址与鉴权字段。需要改 `webBase`（详情页「打开主页」的域名，默认 `http://skillhub.internal`）或鉴权开关时，编辑 `{DSH_HOME}/skillhub.json`：
+设置 UI 不暴露主页地址与鉴权字段。`webBase` 默认与 `apiBase` **同源**（自动取协议 + 主机 + 端口），详情页「打开主页」指向内网门户的 `/space/{namespace}/{slug}` 路由，不再指向公网站点。若门户与 API 不同域，或需要改鉴权开关，编辑 `{DSH_HOME}/skillhub.json` 显式覆盖：
 
 ```json
 {

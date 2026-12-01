@@ -16,7 +16,7 @@ function card(partial: Partial<SkillCard>): SkillCard {
     downloads: 0,
     stars: 0,
     installs: 0,
-    pageUrl: 'https://skillhub.cn/skills/demo',
+    pageUrl: 'http://skillhub.internal/space/global/demo',
     ...partial,
   }
 }
@@ -72,7 +72,7 @@ test('renderList handles empty and versioned skills', () => {
 })
 
 const config: PluginConfig = {
-  apiBase: 'http://skillhub.internal', apiPrefix: '/api/web', webBase: 'https://skillhub.cn', skillsDir: '/skills',
+  apiBase: 'http://skillhub.internal', apiPrefix: '/api/web', webBase: 'http://skillhub.internal', skillsDir: '/skills',
   timeoutMs: 5000, userAgent: 'test', maxResults: 12, sortBy: 'score',
   authEnabled: false, authProvider: 'none', authOptions: {},
 }

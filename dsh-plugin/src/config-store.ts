@@ -36,6 +36,20 @@ export function sanitizeApiPrefix(raw: unknown): string {
   return clean
 }
 
+/**
+ * The portal UI is served by the same nginx host as the API. Deriving webBase
+ * from apiBase keeps "打开主页" pointing at the internal deployment instead of
+ * a hard-coded public host that cannot be reached offline.
+ */
+export function defaultWebBase(apiBase: string): string {
+  const base = String(apiBase || '').trim() || 'http://skillhub.internal'
+  try {
+    return new URL(base).origin
+  } catch {
+    return base.replace(/\/+$/, '')
+  }
+}
+
 export function publicConfig(cfg: PluginConfig): Omit<PluginConfig, 'userAgent' | 'authOptions'> & { activeProfile: string } {
   return {
     apiBase: cfg.apiBase,
@@ -114,10 +128,11 @@ export function assignConfig(live: PluginConfig, patch: Partial<PluginConfig>): 
 }
 
 export function withDefaults(config: Partial<PluginConfig>): PluginConfig {
+  const apiBase = config.apiBase || 'http://skillhub.internal'
   return {
-    apiBase: config.apiBase || 'http://skillhub.internal',
+    apiBase,
     apiPrefix: sanitizeApiPrefix(config.apiPrefix),
-    webBase: config.webBase || 'https://skillhub.cn',
+    webBase: config.webBase || defaultWebBase(apiBase),
     skillsDir: config.skillsDir || defaultSkillsDir(),
     profile: config.profile?.trim() || '',
     timeoutMs: config.timeoutMs || 20000,

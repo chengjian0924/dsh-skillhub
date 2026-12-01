@@ -3,16 +3,25 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { assignConfig, dshHome, overlayPath, publicConfig, readOverlay, sanitizePatch, sanitizeSortBy, withDefaults, writeOverlay } from '../config-store.js'
+import { assignConfig, defaultWebBase, dshHome, overlayPath, publicConfig, readOverlay, sanitizePatch, sanitizeSortBy, withDefaults, writeOverlay } from '../config-store.js'
 
 test('withDefaults fills required fields', () => {
   const cfg = withDefaults({ skillsDir: '/tmp/skills', timeoutMs: 5000, userAgent: 'test' })
   assert.equal(cfg.apiBase, 'http://skillhub.internal')
   assert.equal(cfg.apiPrefix, '/api/web')
-  assert.equal(cfg.webBase, 'https://skillhub.cn')
+  assert.equal(cfg.webBase, 'http://skillhub.internal')
   assert.equal(cfg.skillsDir, '/tmp/skills')
   assert.equal(cfg.sortBy, 'score')
   assert.equal('cosBase' in cfg, false)
+})
+
+test('webBase follows the apiBase origin unless explicitly overridden', () => {
+  assert.equal(defaultWebBase('http://10.0.0.5:8080/api'), 'http://10.0.0.5:8080')
+  assert.equal(defaultWebBase('https://portal.example/base/'), 'https://portal.example')
+  assert.equal(defaultWebBase('not-a-url'), 'not-a-url')
+  assert.equal(withDefaults({ apiBase: 'http://10.0.0.5:8080' }).webBase, 'http://10.0.0.5:8080')
+  assert.equal(withDefaults({ apiBase: 'http://10.0.0.5:8080/api' }).webBase, 'http://10.0.0.5:8080')
+  assert.equal(withDefaults({ webBase: 'https://portal.example' }).webBase, 'https://portal.example')
 })
 
 test('sanitizePatch strips a trailing /api to avoid double /api paths', () => {
